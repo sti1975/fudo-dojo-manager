@@ -9,6 +9,7 @@ The account module includes manager account invitations, linked parent/athlete p
 - Parents/athletes can update only date of birth, weight, phone, and email through `update_linked_athlete_profile()`. First name, last name, rank, groups, status, and club data remain manager-controlled.
 - Vice president can edit athlete profiles, attendance, points, trainings, events, competitions, payments, and other shared club data. They cannot invite, deactivate, or change account roles. Shared writes are performed through the `save_club_data_for_account()` security-definer RPC, not direct browser writes to the manager's data row.
 - Account profiles have separate `first_name` and `last_name` fields. The manager can correct names for existing accounts; every account holder can update their own name.
+- Account titles (`title`) can be assigned or changed only by the manager. The `get_club_account_badges()` RPC exposes only active account names and titles to signed-in club members; it does not expose email addresses or phone numbers. Titles appear in the dojo team directory and beside the signed-in account name.
 - Photos are stored in a private bucket. They remain pending until the manager approves them. The app displays approved photos through short-lived signed URLs. The manager should visually check that the photo shows the correct athlete's face.
 - Do not expose `SUPABASE_SERVICE_ROLE_KEY` in `config.js`, GitHub Pages, or browser code.
 
@@ -19,6 +20,7 @@ The account module includes manager account invitations, linked parent/athlete p
 4. `supabase/account_profile_updates.sql`
 5. `supabase/account_payment_permissions.sql`
 6. `supabase/account_vp_edit_permissions.sql`
+7. `supabase/account_titles.sql`
 
 Then deploy `supabase/functions/invite-club-account/index.ts` as the `invite-club-account` Edge Function.
 
