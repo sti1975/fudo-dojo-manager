@@ -156,7 +156,7 @@ async function renderClubAccounts(){
   renderInviteAthletes();
  }catch(e){if(list)list.innerHTML='<div class="empty">Nie udało się pobrać kont. Sprawdź wdrożenie SQL i uprawnienia.</div>';console.error(e)}
 }
-async function toggleClubMember(userId,active){if(!confirm(active?'Aktywować to konto?':'Dezaktywować to konto?'))return;const {error}=await authClient.from('club_members').update({active}).eq('user_id',userId);if(error){alert('Nie udało się zmienić statusu konta.');return}renderClubAccounts()}
+async function toggleClubMember(userId,active){const {data:me}=await authClient.auth.getUser();if(!active&&me?.user?.id===userId){alert('Nie możesz dezaktywować własnego konta kierownika.');return}if(!confirm(active?'Aktywować to konto?':'Dezaktywować to konto?'))return;const {error}=await authClient.from('club_members').update({active}).eq('user_id',userId);if(error){alert('Nie udało się zmienić statusu konta.');return}renderClubAccounts()}
 async function moderatePhoto(id,status){const note=status==='rejected'?(prompt('Powód odrzucenia (opcjonalnie):','')||''):'';const {data:userData}=await authClient.auth.getUser();const {error}=await authClient.from('athlete_profile_photo_reviews').update({status,moderator_id:userData.user.id,moderation_note:note,reviewed_at:new Date().toISOString()}).eq('id',id);if(error){alert('Nie udało się zapisać decyzji.');return}renderClubAccounts()}
 function applyRoleUI(){
  const tabs=[...document.querySelectorAll('#tabs [data-page]')];
@@ -183,7 +183,7 @@ function applyRoleUI(){
  }
  if(!isManager){
   const notice=document.createElement('div');notice.className='notice';
-  notice.textContent=currentClubRole==='vice_president'?'Tryb wiceprezesa: podgląd zawodników, punktów, opłat i eksportów. Edycja danych jest wyłączona.':'Konto nie ma aktywnej roli w ośrodku. Skontaktuj się z kierownikiem.';
+  notice.textContent=currentClubRole==='vice_president'?'Tryb wiceprezesa: podgląd zawodników i punktów, eksport bazy oraz potwierdzanie wpłat.':'Konto nie ma aktywnej roli w ośrodku. Skontaktuj się z kierownikiem.';
   const shell=document.getElementById('appShell');if(shell&&!shell.querySelector('[data-role-notice]')){notice.dataset.roleNotice='true';shell.insertBefore(notice,shell.firstChild)}
  }
 }
