@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
   if (membershipError || !membership || membership.role !== "manager" || !membership.active)
     return json({ error: "Only the club manager can invite accounts" }, 403);
 
-  let body: { email?: string; role?: string; athleteIds?: string[]; firstName?: string; lastName?: string; displayName?: string };
+  let body: { email?: string; role?: string; athleteIds?: string[]; athleteLinks?: { athleteId?: string; relationship?: string }[]; firstName?: string; lastName?: string; displayName?: string };
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   const email = String(body.email ?? "").trim().toLowerCase();
   const role = String(body.role ?? "");
@@ -43,15 +43,22 @@ Deno.serve(async (req) => {
   const displayName = String(body.displayName ?? "").trim() || [firstName, lastName].filter(Boolean).join(" ");
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !allowed.includes(role) || !firstName || !lastName)
     return json({ error: "Valid email, supported role, first name and last name are required" }, 400);
-  const athleteIds = Array.isArray(body.athleteIds)
-    ? [...new Set(body.athleteIds.map(x => String(x).trim()).filter(Boolean))]
-    : [];
+  const rawLinks = Array.isArray(body.athleteLinks) ? body.athleteLinks : [];
+  const normalizedLinks = rawLinks.map(link => ({
+    athlete_id: String(link.athleteId ?? "").trim(),
+    relationship: String(link.relationship ?? "parent"),
+  })).filter(link => link.athlete_id);
+  const legacyIds = Array.isArray(body.athleteIds) ? body.athleteIds.map(x => String(x).trim()).filter(Boolean) : [];
+  const linksById = new Map(normalizedLinks.map(link => [link.athlete_id, link]));
+  for (const id of legacyIds) if (!linksById.has(id)) linksById.set(id, { athlete_id: id, relationship: role === "athlete" ? "self" : "parent" });
+  const athleteLinks = [...linksById.values()];
+  const athleteIds = athleteLinks.map(link => link.athlete_id);
+  if (athleteLinks.some(link => !["self", "parent", "guardian"].includes(link.relationship)))
+    return json({ error: "Invalid athlete relationship" }, 400);
   if (role === "parent" && athleteIds.length === 0)
     return json({ error: "A parent account must be linked to at least one athlete" }, 400);
-  if (role === "athlete" && athleteIds.length !== 1)
-    return json({ error: "An athlete account must be linked to exactly one athlete" }, 400);
-  if (role === "vice_president" && athleteIds.length)
-    return json({ error: "Vice-president accounts do not require athlete links" }, 400);
+  if (role === "athlete" && (athleteIds.length !== 1 || athleteLinks[0]?.relationship !== "self"))
+    return json({ error: "An athlete account must be linked to exactly one self profile" }, 400);
 
   if (athleteIds.length) {
     const { data: managerData, error: managerDataError } = await admin
@@ -80,8 +87,8 @@ Deno.serve(async (req) => {
   if (profileError) return json({ error: "User invited but profile setup failed; manager must resolve the invitation" }, 500);
 
   if (athleteIds.length) {
-    const links = athleteIds.map(athlete_id => ({
-      user_id: userId, athlete_id, relationship: role === "athlete" ? "self" : "parent",
+    const links = athleteLinks.map(link => ({
+      user_id: userId, athlete_id: link.athlete_id, relationship: role === "athlete" ? "self" : link.relationship,
       created_by: callerData.user.id,
     }));
     const { error: linkError } = await admin.from("athlete_account_links").insert(links);
