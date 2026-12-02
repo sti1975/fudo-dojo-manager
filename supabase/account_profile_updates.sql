@@ -20,7 +20,6 @@ declare
   role_name text;
   source_payload jsonb;
   updated_athletes jsonb;
-  found_athlete boolean := false;
 begin
   if caller is null then raise exception 'Authentication required'; end if;
   select role into role_name from public.club_members
@@ -38,13 +37,6 @@ begin
 
   select payload into source_payload from public.dojo_data where user_id=manager_id for update;
   if source_payload is null then raise exception 'Club data not found'; end if;
-
-  select coalesce(jsonb_agg(
-    case when a->>'id'=target_athlete_id then
-      (found_athlete := true) -- placeholder intentionally replaced below
-    else a end
-  ),'[]'::jsonb) into updated_athletes
-  from jsonb_array_elements(coalesce(source_payload->'athletes','[]'::jsonb)) a;
 
   -- Build a new array without allowing the caller to alter name, rank, groups or status.
   select coalesce(jsonb_agg(
