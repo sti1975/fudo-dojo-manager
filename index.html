@@ -56,7 +56,7 @@ body:not(.authenticated) header .brand{justify-content:center}body:not(.authenti
 </section>
 <section id="athletes" class="page"><div class="pagehead"><div><h2>Zawodnicy</h2><div class="sub">Kartoteka, dane na zawody i historia</div></div><button class="btn" onclick="showAthlete()">+ Dodaj</button></div>
 <input class="input search" id="athSearch" placeholder="Szukaj imienia, nazwiska…" oninput="renderAthletes()">
-<div class="formgrid"><div class="field"><label>Filtr grupy</label><select id="athGroupFilter" onchange="renderAthletes()"><option value="">Wszystkie grupy</option><option>Początkująca</option><option>Zaawansowana</option><option>Zawodnicy</option><option>Zawodnicy kata</option></select></div><div class="field"><label>Status</label><select id="athActiveFilter" onchange="renderAthletes()"><option value="active">Aktywni</option><option value="all">Wszyscy</option><option value="archived">Archiwum</option></select></div></div>
+<div class="formgrid"><div class="field"><label>Filtr grupy</label><select id="athGroupFilter" onchange="renderAthletes()"><option value="">Wszystkie grupy</option><option>Początkująca</option><option>Zaawansowana</option><option>Zawodnicy kata</option></select></div><div class="field"><label>Status</label><select id="athActiveFilter" onchange="renderAthletes()"><option value="active">Aktywni</option><option value="all">Wszyscy</option><option value="archived">Archiwum</option></select></div></div>
 <div id="athList" class="list"></div></section>
 <section id="schedule" class="page"><div class="pagehead"><div><h2>Grafik i obecności</h2><div class="sub">Plan tygodnia, lista treningów, frekwencja</div></div><button class="btn" onclick="addCustomTraining()">+ Trening niestandardowy</button></div>
 <div class="card"><h3>Stały grafik ośrodka</h3><div class="tablewrap"><table><thead><tr><th>Dzień</th><th>Godzina</th><th>Trening</th><th>Grupa</th></tr></thead><tbody>
@@ -255,7 +255,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const today=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const monthNow=()=>today().slice(0,7);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const groups=['Początkująca','Zaawansowana','Zawodnicy','Zawodnicy kata'];
+const groups=['Początkująca','Zaawansowana','Zawodnicy kata'];
 const types={general:{name:'Ogólny',present:2,absent:-5},kata:{name:'Kata',present:5,absent:0},kumite:{name:'Kumite',present:5,absent:0},special:{name:'Specjalny',present:7,absent:0},individual:{name:'Indywidualny',present:0,absent:0},combined:{name:'Łączony',present:2,absent:-5},event:{name:'Event',present:7,absent:0},cancelled:{name:'Odwołany',present:0,absent:0}};
 function athleteGroups(a){return Array.isArray(a?.groups)?a.groups:(a?.group?[a.group]:[])}
 function athleteInGroup(a,g){return !g||g==='ALL'||athleteGroups(a).includes(g)||a?.group===g}
