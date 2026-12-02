@@ -13,7 +13,7 @@ The account module now includes a manager account screen, invitations, linked pa
 ## Apply in Supabase SQL Editor
 1. `supabase/account_roles_and_photo_review.sql`
 2. `supabase/account_data_access.sql`
-3. `supabase/account_profile_updates.sql`
+3. `supabase/account_profile_updates.sql`\n4. `supabase/account_payment_permissions.sql`
 
 Then deploy `supabase/functions/invite-club-account/index.ts` as the `invite-club-account` Edge Function.
 
@@ -35,7 +35,7 @@ Only after this step should the manager open the Konta tab and send invitations.
 
 ## Roles
 - **Manager:** full app access, account invitations, profile/photo moderation, exports.
-- **Vice president:** read-only access to athletes, points, payments, reports, and exports. Cannot edit attendance, points, or athlete records.
+- **Vice president:** read-only access to athletes, points, reports, and exports; can confirm or reverse payment records only. Cannot edit attendance, points, or athlete records.
 - **Parent:** can view linked athletes and their attendance/points; can edit only permitted profile fields and submit a photo for review. A parent account may link to several athletes.
 - **Athlete:** can view their own profile, attendance, and points; can edit only permitted profile fields and submit a photo for review.
 
