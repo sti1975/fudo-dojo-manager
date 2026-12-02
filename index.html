@@ -203,6 +203,8 @@ function applyRoleUI(){
  if(currentClubRole==='parent'||currentClubRole==='athlete'){
   document.querySelectorAll('#appShell .statusbtn').forEach(b=>b.style.display='none');
   const fee=$('payFee');if(fee)fee.disabled=true;
+  const pointCards=document.querySelectorAll('#points .card');if(pointCards[0]){const h=pointCards[0].querySelector('h3');if(h)h.textContent='Ranking całego klubu';const controls=pointCards[0].querySelector('.formgrid');if(controls)controls.style.display='none'}
+  if(pointCards[1])pointCards[1].style.display='none';if(pointCards[2])pointCards[2].style.display='none';
  }
  if(!isEditor){
   const notice=document.createElement('div');notice.className='notice';notice.dataset.roleNotice='true';
@@ -350,7 +352,7 @@ function rankingItemHtml(row,index,highlightId='',privileged=false){
 function renderPoints(){
  let year=Number($('periodYear').value)||new Date().getFullYear(),[from,to]=periodBounds($('period').value,year);
  let arr=rankingRows(from,to),privileged=currentClubRole==='manager'||currentClubRole==='legacy_manager'||currentClubRole==='vice_president';
- const list=$('pointList');if(list){list.innerHTML=arr.map((x,i)=>rankingItemHtml(x,i,activeLinkedProfileId,privileged)).join('')||'<div class="empty">Brak zawodników w rankingu.</div>';if(participantRole())list.insertAdjacentHTML('beforebegin','<div class="notice">Ranking całego klubu. Miejsce i suma punktów są widoczne zawsze; ustawienie anonimowości ukrywa zdjęcie i maskuje imię oraz nazwisko.</div>');hydrateRankingPhotos('pointList',arr)}
+ const list=$('pointList');if(list){list.innerHTML=arr.map((x,i)=>rankingItemHtml(x,i,activeLinkedProfileId,privileged)).join('')||'<div class="empty">Brak zawodników w rankingu.</div>';if(participantRole()){list.parentElement.querySelectorAll('.ranking-notice').forEach(n=>n.remove());list.insertAdjacentHTML('beforebegin','<div class="notice ranking-notice">Ranking całego klubu. Miejsce i suma punktów są widoczne zawsze; ustawienie anonimowości ukrywa zdjęcie i maskuje imię oraz nazwisko.</div>')}hydrateRankingPhotos('pointList',arr)}
  $('adjAthlete').innerHTML=db.athletes.filter(a=>a.active).map(a=>'<option value="'+a.id+'">'+esc(a.first+' '+a.last)+'</option>').join('');
  $('adjustList').innerHTML=[...db.adjustments].filter(x=>!activeLinkedProfileId||x.athleteId===activeLinkedProfileId).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(x=>{let a=db.athletes.find(y=>y.id===x.athleteId);return'<div class="item"><div class="info"><div class="name">'+(a?esc(a.first+' '+a.last):'Zawodnik')+' · '+(x.value>0?'+':'')+x.value+' pkt</div><div class="muted">'+esc(x.date)+' · '+esc(x.reason)+'</div></div></div>'}).join('')||'<div class="empty">Brak korekt.</div>'
 }
