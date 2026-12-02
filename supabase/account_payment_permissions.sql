@@ -28,9 +28,14 @@ begin
     raise exception 'Only the vice president can confirm club payments';
   end if;
 
-  if target_month !~ '^[0-9]{4}-[0-9]{2}$' then
+  if target_month is null or target_month !~ '^[0-9]{4}-[0-9]{2}$' then
     raise exception 'Month must be YYYY-MM';
   end if;
+  if substring(target_month from 6 for 2)::integer not between 1 and 12 then
+    raise exception 'Month must be between 01 and 12';
+  end if;
+  if is_paid is null then raise exception 'Payment status is required'; end if;
+
   if is_paid and (paid_amount is null or paid_amount < 0 or paid_amount > 100000) then
     raise exception 'Enter a valid payment amount';
   end if;
