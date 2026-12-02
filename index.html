@@ -357,7 +357,7 @@ function rankingRows(from=null,to=null){
 }
 function rankingName(a,privileged=false){
  if(!a)return 'Zawodnik';
- if(!privileged&&participantRole()&&a.rankingAnonymous===true)return String(a.first||'?').slice(0,1).toUpperCase()+'*** '+String(a.last||'?').slice(0,1).toUpperCase()+'***';
+ if(!privileged&&participantRole()&&a.rankingAnonymous!==false)return String(a.first||'?').slice(0,1).toUpperCase()+'*** '+String(a.last||'?').slice(0,1).toUpperCase()+'***';
  return String(a.first||'')+' '+String(a.last||'');
 }
 async function loadClubRanking(){try{const {data,error}=await authClient.rpc('get_club_public_ranking');if(error)throw error;clubRankingData=Array.isArray(data)?data:[]}catch(e){clubRankingData=[];console.warn('Club ranking RPC not available; participant view will use linked profiles only',e)}}
@@ -366,7 +366,7 @@ async function hydrateRankingPhotos(containerId,rows){
  for(const row of rows){if(!row.photoPath)continue;try{const {data,error}=await authClient.storage.from('athlete-profile-photos').createSignedUrl(row.photoPath,300);if(error||!data?.signedUrl)continue;const img=container.querySelector('[data-rank-photo="'+CSS.escape(String(row.a.id))+'"]');if(img)img.src=data.signedUrl}catch(e){}}
 }
 function rankingItemHtml(row,index,highlightId='',privileged=false){
- const a=row.a,highlight=a.id===highlightId,anon=!privileged&&participantRole()&&a.rankingAnonymous===true;
+ const a=row.a,highlight=a.id===highlightId,anon=!privileged&&participantRole()&&a.rankingAnonymous!==false;
  const label=rankingName(a,privileged),initial=anon?String(a.first||'?').slice(0,1).toUpperCase()+'***':String(a.first||'?').slice(0,1).toUpperCase()+String(a.last||'?').slice(0,1).toUpperCase();
  const photo=(!anon&&row.photoPath)?'<img data-rank-photo="'+esc(a.id)+'" alt="" class="ranking-avatar" src="">':'<span class="ranking-avatar">'+esc(initial)+'</span>';
  return '<div class="item ranking-row'+(highlight?' ranking-highlight':'')+'">'+photo+'<div class="info"><div class="name">'+(index+1)+'. '+esc(label)+'</div><div class="muted">'+(participantRole()?'Ranking całego klubu':'')+'</div></div><b class="points">'+row.p+' pkt</b></div>';
