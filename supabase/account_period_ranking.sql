@@ -36,7 +36,7 @@ begin
     when 'month' then
       if p_month < 1 or p_month > 12 then raise exception 'Invalid month'; end if;
       v_from := make_date(p_year,p_month,1);
-      v_to := (v_from + interval '1 month - 1 day')::date;
+      v_to := (v_from + interval '1 month' - interval '1 day')::date;
     when 'q1' then
       v_from := make_date(p_year-1,12,1); v_to := make_date(p_year,3,1)-1;
     when 'q2' then
