@@ -172,7 +172,7 @@ function applyRoleUI(){
  });
  if(readonly){document.querySelectorAll('#settings input[type=file]').forEach(b=>b.style.display='none');document.querySelectorAll('#settings button').forEach(b=>{const action=b.getAttribute('onclick')||'';if(action.startsWith('restore')||action.startsWith('clearData'))b.style.display='none'})}if(currentClubRole==='manager')renderInviteAthletes();
  if(currentClubRole==='vice_president'){
-  document.querySelectorAll('#appShell .statusbtn').forEach(b=>b.style.display='none');
+  document.querySelectorAll('#schedule .statusbtn, #athletes .statusbtn').forEach(b=>b.style.display='none');
   document.querySelectorAll('#appShell input, #appShell select, #appShell textarea').forEach(el=>{
    if(!el.closest('#settings'))el.disabled=true;
   });
@@ -181,9 +181,9 @@ function applyRoleUI(){
   document.querySelectorAll('#appShell .statusbtn').forEach(b=>b.style.display='none');
   document.querySelectorAll('#appShell input, #appShell select, #appShell textarea').forEach(el=>{if(!el.closest('#settings'))el.disabled=true});
  }
- if(currentClubRole!=='manager'){
+ if(!isManager){
   const notice=document.createElement('div');notice.className='notice';
-  notice.textContent=currentClubRole==='vice_president'?'Tryb wiceprezesa: podgląd zawodników, punktów, opłat i eksportów. Edycja danych jest wyłączona.':'Widok konta rodzica / zawodnika: widoczne są wyłącznie powiązane profile oraz ich frekwencja i punkty.';
+  notice.textContent=currentClubRole==='vice_president'?'Tryb wiceprezesa: podgląd zawodników, punktów, opłat i eksportów. Edycja danych jest wyłączona.':'Konto nie ma aktywnej roli w ośrodku. Skontaktuj się z kierownikiem.';
   const shell=document.getElementById('appShell');if(shell&&!shell.querySelector('[data-role-notice]')){notice.dataset.roleNotice='true';shell.insertBefore(notice,shell.firstChild)}
  }
 }
@@ -258,7 +258,19 @@ function renderPoints(){let year=Number($('periodYear').value)||new Date().getFu
 function setDefaultFee(value){let n=Number(value);if(value===''||!Number.isFinite(n)||n<0){alert('Podaj prawidłową składkę standardową.');$('payFee').value=Number(db.settings.monthlyFee??180);return}db.settings.monthlyFee=n;saveDB()}
 function athleteFee(a){return a.monthlyFee===null||a.monthlyFee===undefined||a.monthlyFee===''?Number(db.settings.monthlyFee??180):Math.max(0,Number(a.monthlyFee)||0)}
 function renderPayments(){let month=$('payMonth').value||monthNow();let arr=db.athletes.filter(a=>a.active).sort((a,b)=>(a.last+a.first).localeCompare(b.last+b.first,'pl'));$('paymentList').innerHTML=arr.map(a=>{let fee=athleteFee(a),p=db.payments.find(x=>x.athleteId===a.id&&x.month===month),paid=!!p;return`<div class="attendance-row"><div class="info"><div class="name">${esc(a.first+' '+a.last)}</div><div class="muted">${paid?'Wpłata odnotowana: '+esc(p.amount)+' zł · '+esc(p.date||''):'Należność: '+fee+' zł'}${a.monthlyFee!==null&&a.monthlyFee!==undefined&&a.monthlyFee!==''?' · składka indywidualna':''}</div></div><button class="statusbtn ${paid?'present':'absent'}" onclick="togglePayment('${a.id}','${month}',${fee})">${paid?'Wpłata odnotowana':'Oznacz wpłatę'}</button></div>`}).join('')||'<div class="empty">Brak aktywnych zawodników.</div>'}
-function togglePayment(aid,month,fee){let i=db.payments.findIndex(x=>x.athleteId===aid&&x.month===month);if(i>=0){if(!confirm('Cofnąć odnotowaną wpłatę? To usunie zapis wpłaty za ten miesiąc.'))return;db.payments.splice(i,1)}else{let amount=prompt('Potwierdź rzeczywistą kwotę wpłaty (zł):',String(fee));if(amount===null)return;let n=Number(amount);if(!Number.isFinite(n)||n<0){alert('Nieprawidłowa kwota.');return}db.payments.push({id:uid(),athleteId:aid,month,amount:n,date:today()})}saveDB()}
+async function togglePayment(aid,month,fee){
+ let i=db.payments.findIndex(x=>x.athleteId===aid&&x.month===month),paid=i<0,amount=null;
+ if(!paid){if(!confirm('Cofnąć odnotowaną wpłatę? To usunie zapis wpłaty za ten miesiąc.'))return}
+ else{let entered=prompt('Potwierdź rzeczywistą kwotę wpłaty (zł):',String(fee));if(entered===null)return;amount=Number(entered);if(!Number.isFinite(amount)||amount<0){alert('Nieprawidłowa kwota.');return}}
+ if(currentClubRole==='vice_president'){
+  const {error}=await authClient.rpc('set_club_payment',{target_athlete_id:aid,target_month:month,is_paid:paid,paid_amount:amount});
+  if(error){alert('Nie udało się zapisać wpłaty. Sprawdź wdrożenie uprawnień wiceprezesa.');return}
+  const {data,error:loadError}=await authClient.rpc('get_club_data_for_account');if(loadError){alert('Wpłata zapisana, ale nie udało się odświeżyć danych.');return}
+  db=normalizeCloudData(data.payload);localStorage.setItem(DBKEY,JSON.stringify(db));renderAll();return;
+ }
+ if(i>=0)db.payments.splice(i,1);else db.payments.push({id:uid(),athleteId:aid,month,amount,date:today()});
+ saveDB()
+}
 function reportBounds(year){let mode=$('reportPeriod')?.value||'year';if(mode==='month'){let m=$('reportMonth').value||monthNow();return[m+'-01',m+'-'+new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()]}return periodBounds(mode==='year'?'year':mode,year)}
 function renderReport(){let year=Number($('reportYear').value)||new Date().getFullYear(),type=$('reportType').value,[from,to]=reportBounds(year),inRange=d=>(!from||d>=from)&&(!to||d<=to),rows=[];
 if(type==='attendance'){rows=[['Data','Trening','Grupa','Zawodnik','Status','Punkty']];db.trainings.filter(t=>inRange(t.date)).forEach(t=>t.roster.forEach(r=>{let a=db.athletes.find(x=>x.id===r.athleteId);rows.push([t.date,types[t.type]?.name||t.type,t.group,a?a.first+' '+a.last:'',r.status,r.status==='present'?(types[t.type]?.present||0):r.status==='absent'?(types[t.type]?.absent||0):0])}))}
