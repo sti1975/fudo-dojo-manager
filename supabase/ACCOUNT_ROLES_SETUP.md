@@ -1,13 +1,14 @@
 # Account roles and profile-photo review — setup notes
 
-The account module includes manager account invitations, linked parent/athlete profiles, read-only vice-president access, limited profile editing, payment confirmation, and manual profile-photo approval. The existing manager-owned `dojo_data` row remains the source of truth; no existing data is copied or deleted.
+The account module includes manager account invitations, linked parent/athlete profiles, full vice-president editing, limited profile editing, payment confirmation, and manual profile-photo approval. The existing manager-owned `dojo_data` row remains the source of truth; no existing data is copied or deleted.
 
 ## Important
 - Apply the SQL files in the order below. Do not invite accounts until all SQL has been applied and the manager has been bootstrapped.
 - The manager's Auth user UUID must be inserted into `club_members` with role `manager`. The app intentionally does not grant manager permissions to accounts without an explicit active role.
-- `get_club_data_for_account()` reads the manager's existing `dojo_data` row through a security-definer RPC. Vice president receives a read-only full club snapshot; parent/athlete receives only linked athlete records and related attendance, points, events, competitions, and payments.
+- `get_club_data_for_account()` reads the manager's existing `dojo_data` row through a security-definer RPC. The vice president can edit the full club dataset through `save_club_data_for_account()` and receives realtime updates to the manager's shared row. Parent/athlete receives only linked athlete records and related attendance, points, events, competitions, and payments.
 - Parents/athletes can update only date of birth, weight, phone, and email through `update_linked_athlete_profile()`. First name, last name, rank, groups, status, and club data remain manager-controlled.
-- Vice president can confirm or reverse payment records only through `set_club_payment()`; this does not grant permission to update the full club JSON.
+- Vice president can edit athlete profiles, attendance, points, trainings, events, competitions, payments, and other shared club data. They cannot invite, deactivate, or change account roles. Shared writes are performed through the `save_club_data_for_account()` security-definer RPC, not direct browser writes to the manager's data row.
+- Account profiles have separate `first_name` and `last_name` fields. The manager can correct names for existing accounts; every account holder can update their own name.
 - Photos are stored in a private bucket. They remain pending until the manager approves them. The app displays approved photos through short-lived signed URLs. The manager should visually check that the photo shows the correct athlete's face.
 - Do not expose `SUPABASE_SERVICE_ROLE_KEY` in `config.js`, GitHub Pages, or browser code.
 
@@ -17,6 +18,7 @@ The account module includes manager account invitations, linked parent/athlete p
 3. `supabase/account_data_access.sql`
 4. `supabase/account_profile_updates.sql`
 5. `supabase/account_payment_permissions.sql`
+6. `supabase/account_vp_edit_permissions.sql`
 
 Then deploy `supabase/functions/invite-club-account/index.ts` as the `invite-club-account` Edge Function.
 
@@ -38,7 +40,7 @@ Only after this step should the manager open the Konta tab and send invitations.
 
 ## Roles
 - **Manager:** full app access, account invitations, profile/photo moderation, exports.
-- **Vice president:** read-only access to athletes, points, reports, and exports; can confirm or reverse payment records only. Cannot edit attendance, points, or athlete records.
+- **Vice president:** full editing of club data, including athlete profiles, attendance, points, training creation/editing, events, competitions, and payments. Cannot manage accounts or change roles.
 - **Parent:** can view linked athletes and their attendance/points; can edit only permitted profile fields and submit a photo for review. A parent account may link to several athletes and switch the active profile in the app.
 - **Athlete:** can view their own profile, attendance, and points; can edit only permitted profile fields and submit a photo for review.
 
