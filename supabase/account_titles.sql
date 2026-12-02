@@ -7,9 +7,9 @@ alter table public.user_profiles
 create or replace function public.guard_account_profile_title()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = public
-as $$
+as $
 begin
   if tg_op = 'INSERT' then
     if new.title is not null and btrim(new.title) <> ''
