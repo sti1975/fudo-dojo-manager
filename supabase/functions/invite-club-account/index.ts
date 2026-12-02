@@ -33,13 +33,16 @@ Deno.serve(async (req) => {
   if (membershipError || !membership || membership.role !== "manager" || !membership.active)
     return json({ error: "Only the club manager can invite accounts" }, 403);
 
-  let body: { email?: string; role?: string; athleteIds?: string[]; displayName?: string };
+  let body: { email?: string; role?: string; athleteIds?: string[]; firstName?: string; lastName?: string; displayName?: string };
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   const email = String(body.email ?? "").trim().toLowerCase();
   const role = String(body.role ?? "");
   const allowed = ["vice_president", "parent", "athlete"];
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !allowed.includes(role))
-    return json({ error: "Valid email and supported role are required" }, 400);
+  const firstName = String(body.firstName ?? "").trim();
+  const lastName = String(body.lastName ?? "").trim();
+  const displayName = String(body.displayName ?? "").trim() || [firstName, lastName].filter(Boolean).join(" ");
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !allowed.includes(role) || !firstName || !lastName)
+    return json({ error: "Valid email, supported role, first name and last name are required" }, 400);
   const athleteIds = Array.isArray(body.athleteIds)
     ? [...new Set(body.athleteIds.map(x => String(x).trim()).filter(Boolean))]
     : [];
@@ -61,7 +64,7 @@ Deno.serve(async (req) => {
   }
 
   const { data: invite, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-    data: { display_name: String(body.displayName ?? "").trim() },
+    data: { first_name: firstName, last_name: lastName, display_name: displayName },
   });
   if (inviteError || !invite.user) return json({ error: inviteError?.message ?? "Invite failed" }, 400);
 
@@ -72,7 +75,7 @@ Deno.serve(async (req) => {
   if (memberInsertError) return json({ error: "User invited but role assignment failed; manager must resolve the invitation" }, 500);
 
   const { error: profileError } = await admin.from("user_profiles").upsert({
-    user_id: userId, display_name: String(body.displayName ?? "").trim() || null, email,
+    user_id: userId, first_name: firstName, last_name: lastName, display_name: displayName, email, updated_at: new Date().toISOString(),
   });
   if (profileError) return json({ error: "User invited but profile setup failed; manager must resolve the invitation" }, 500);
 
