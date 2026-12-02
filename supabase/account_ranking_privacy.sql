@@ -17,7 +17,7 @@ declare
 begin
   if caller is null then raise exception 'Authentication required'; end if;
   select role into caller_role from public.club_members where user_id=caller and active=true;
-  if caller_role not in ('manager','vice_president','parent','athlete') then
+  if caller_role is null or caller_role not in ('manager','vice_president','parent','athlete') then
     raise exception 'No active club membership';
   end if;
   select user_id into manager_id from public.club_members
@@ -58,7 +58,7 @@ begin
       + 7*coalesce((select count(*) from jsonb_array_elements(coalesce(source_payload->'events','[]'::jsonb)) e cross join lateral jsonb_array_elements_text(coalesce(e->'athleteIds','[]'::jsonb)) v where v=a->>'id'),0)
       + 7*coalesce((select count(*) from jsonb_array_elements(coalesce(source_payload->'competitions','[]'::jsonb)) c cross join lateral jsonb_array_elements(coalesce(c->'roster','[]'::jsonb)) r where r->>'athleteId'=a->>'id'),0),
     'photo_path',case when caller_role in ('manager','vice_president') or coalesce((a->>'rankingAnonymous')::boolean,false)=false
-      then (select pr.object_path from public.athlete_profile_photo_reviews pr where pr.athlete_id=a->>'id' and pr.status='approved' order by pr.reviewed_at desc limit 1)
+      then (select pr.object_path from public.athlete_profile_photo_reviews pr where pr.athlete_id::text=a->>'id' and pr.status='approved' order by pr.reviewed_at desc limit 1)
       else null end
   ) order by coalesce((a->>'points')::numeric,0) desc), '[]'::jsonb)
   into result
@@ -84,8 +84,8 @@ declare
 begin
   if caller is null then raise exception 'Authentication required'; end if;
   select role into caller_role from public.club_members where user_id=caller and active=true;
-  if caller_role not in ('parent','athlete') then raise exception 'Only participant accounts can change ranking visibility'; end if;
-  if not exists(select 1 from public.athlete_account_links l where l.user_id=caller and l.athlete_id=target_athlete_id) then
+  if caller_role is null or caller_role not in ('parent','athlete') then raise exception 'Only participant accounts can change ranking visibility'; end if;
+  if not exists(select 1 from public.athlete_account_links l where l.user_id=caller and l.athlete_id::text=target_athlete_id) then
     raise exception 'This athlete profile is not linked to your account';
   end if;
   select user_id into manager_id from public.club_members where role='manager' and active=true order by created_at limit 1;
