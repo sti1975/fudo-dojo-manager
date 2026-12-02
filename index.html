@@ -160,7 +160,8 @@ async function toggleClubMember(userId,active){if(!confirm(active?'Aktywować to
 async function moderatePhoto(id,status){const note=status==='rejected'?(prompt('Powód odrzucenia (opcjonalnie):','')||''):'';const {data:userData}=await authClient.auth.getUser();const {error}=await authClient.from('athlete_profile_photo_reviews').update({status,moderator_id:userData.user.id,moderation_note:note,reviewed_at:new Date().toISOString()}).eq('id',id);if(error){alert('Nie udało się zapisać decyzji.');return}renderClubAccounts()}
 function applyRoleUI(){
  const tabs=[...document.querySelectorAll('#tabs [data-page]')];
- const isManager=currentClubRole==='manager'||currentClubRole==='legacy_manager';\n const allowed=isManager?null:
+ const isManager=currentClubRole==='manager'||currentClubRole==='legacy_manager';
+ const allowed=isManager?null:
   currentClubRole==='vice_president'?['home','athletes','points','payments','reports','settings']:
   currentClubRole==='parent'||currentClubRole==='athlete'?['home','athletes','schedule','points','payments']:
   ['home'];
