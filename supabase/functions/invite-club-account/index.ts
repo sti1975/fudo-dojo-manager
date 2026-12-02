@@ -50,6 +50,16 @@ Deno.serve(async (req) => {
   if (role === "vice_president" && athleteIds.length)
     return json({ error: "Vice-president accounts do not require athlete links" }, 400);
 
+  if (athleteIds.length) {
+    const { data: managerData, error: managerDataError } = await admin
+      .from("dojo_data").select("payload").eq("user_id", callerData.user.id).maybeSingle();
+    if (managerDataError) return json({ error: "Could not verify athlete records" }, 500);
+    const athleteRows = Array.isArray(managerData?.payload?.athletes) ? managerData.payload.athletes : [];
+    const knownAthleteIds = new Set(athleteRows.map((a: { id?: unknown }) => String(a.id ?? "")));
+    if (athleteIds.some(id => !knownAthleteIds.has(id)))
+      return json({ error: "One or more selected athlete profiles do not exist" }, 400);
+  }
+
   const { data: invite, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     data: { display_name: String(body.displayName ?? "").trim() },
   });
