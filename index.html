@@ -50,7 +50,7 @@ body.password-recovery-mode #appShell{display:none!important}body.password-recov
 <div class="grid"><div class="stat"><b id="statAth">0</b><span>Aktywni zawodnicy</span></div><div class="stat"><b id="statTraining">0</b><span>Treningi w tym miesiącu</span></div><div class="stat"><b id="statPresent">0</b><span>Obecności w tym miesiącu</span></div><div class="stat"><b id="statDue">0 zł</b><span>Nieodnotowane wpłaty</span></div></div>
 <div class="card"><h3>Szybkie działania</h3><div class="actions"><button class="btn" onclick="go('schedule');showTraining()">+ Trening</button><button class="btn secondary" onclick="go('schedule');createTodaySchedule()">Utwórz dzisiejszy grafik</button><button class="btn secondary" onclick="go('athletes')">Znajdź zawodnika</button></div></div>
 <div class="card"><h3>Najbliższe treningi</h3><div id="homeTrainings"></div></div>
-<div class="card"><h3>Ranking punktowy — bieżący okres</h3><div id="homeRanking"></div></div>
+<div class="card"><div class="row"><h3>Ranking punktowy — bieżący okres</h3><button class="btn secondary small" onclick="refreshCloudData()">Odśwież dane z chmury</button></div><div id="homeRanking"></div></div>
 <div class="card"><h3>Zespół ośrodka</h3><div id="clubAccountDirectory" class="list"><div class="empty">Ładowanie listy…</div></div></div>
 <div class="notice">Dane są przechowywane lokalnie na tym urządzeniu. Regularnie twórz kopię zapasową w zakładce „Dane”.</div>
 </section>
@@ -213,6 +213,32 @@ async function renderClubAccounts(){
 }
 async function toggleClubMember(userId,active){const {data:me}=await authClient.auth.getUser();if(!active&&me?.user?.id===userId){alert('Nie możesz dezaktywować własnego konta kierownika.');return}if(!confirm(active?'Aktywować to konto?':'Dezaktywować to konto?'))return;const {error}=await authClient.from('club_members').update({active}).eq('user_id',userId);if(error){alert('Nie udało się zmienić statusu konta.');return}renderClubAccounts()}
 async function moderatePhoto(id,status){const note=status==='rejected'?(prompt('Powód odrzucenia (opcjonalnie):','')||''):'';const {data:userData}=await authClient.auth.getUser();const {error}=await authClient.from('athlete_profile_photo_reviews').update({status,moderator_id:userData.user.id,moderation_note:note,reviewed_at:new Date().toISOString()}).eq('id',id);if(error){alert('Nie udało się zapisać decyzji.');return}renderClubAccounts()}
+async function refreshCloudData(){
+ if(!authClient||!cloudUserId){alert('Brak aktywnego połączenia z kontem.');return}
+ if(!confirm('Pobrać aktualny zapis z Supabase? Niezapisane lokalne zmiany zostaną zastąpione danymi z chmury.'))return;
+ try{
+  syncStatus('Pobieranie danych z chmury…');
+  let payload=null,updatedAt='';
+  if(currentClubRole==='vice_president'||currentClubRole==='parent'||currentClubRole==='athlete'){
+   const {data,error}=await authClient.rpc('get_club_data_for_account');
+   if(error)throw error;
+   payload=data?.payload||null;updatedAt=data?.updated_at||'';
+  }else{
+   const {data,error}=await authClient.from('dojo_data').select('payload,updated_at').eq('user_id',cloudUserId).maybeSingle();
+   if(error)throw error;
+   if(!data)throw new Error('Nie znaleziono danych ośrodka w chmurze');
+   payload=data.payload;updatedAt=data.updated_at||'';
+  }
+  if(!payload)throw new Error('Chmura nie zwróciła danych');
+  db=normalizeCloudData(payload);
+  localStorage.setItem(DBKEY,JSON.stringify(db));
+  localStorage.setItem(LOCAL_MODIFIED_KEY,updatedAt||new Date().toISOString());
+  localStorage.setItem(LOCAL_OWNER_KEY,cloudUserId);
+  lastCloudWriteAt=updatedAt||null;
+  renderAll();
+  syncStatus('Dane odświeżone z chmury');
+ }catch(e){syncStatus('Nie udało się pobrać danych z chmury');console.error('Manual cloud refresh failed:',e);alert('Nie udało się pobrać danych z Supabase. Sprawdź połączenie i spróbuj ponownie.')}
+}
 async function refreshClubView(){try{const {data,error}=await authClient.rpc('get_club_data_for_account');if(error)throw error;db=normalizeCloudData(data.payload);localStorage.setItem(DBKEY,JSON.stringify(db));renderAll()}catch(e){alert('Nie udało się odświeżyć danych ośrodka.')}}
 function applyRoleUI(){
  const tabs=[...document.querySelectorAll('#tabs [data-page]')];
