@@ -95,13 +95,13 @@ async function initializeApp(){if(window.appInitialized)return;window.appInitial
 const DBKEY='fudo_dojo_manager_v1';
 const defaults=()=>({athletes:[],trainings:[],adjustments:[],events:[],competitions:[],payments:[],settings:{monthlyFee:180}});
 let db=loadDB();
-function loadDB(){try{let x=JSON.parse(localStorage.getItem(DBKEY)||'{}');return {...defaults(),...x,settings:{...defaults().settings,...(x.settings||{})}}}catch(e){return defaults()}}
+function loadDB(){try{let x=JSON.parse(localStorage.getItem(DBKEY)||'{}');return {...defaults(),...x,athletes:(x.athletes||[]).map(a=>({...a,active:a.active!==false,groups:Array.isArray(a.groups)?a.groups:(a.group?[a.group]:[])})),settings:{...defaults().settings,...(x.settings||{})}}}catch(e){return defaults()}}
 const LOCAL_MODIFIED_KEY=DBKEY+'_modified';
 const LOCAL_OWNER_KEY=DBKEY+'_owner';
 let cloudReady=false,cloudUserId=null,cloudChannel=null,cloudSaveTimer=null,lastCloudWriteAt=null;
 let currentClubRole='unassigned',activeLinkedProfileId='',participantLinks=[],clubRankingData=[];
 function syncStatus(message){let el=document.getElementById('syncStatus');if(el)el.textContent=message}
-function normalizeCloudData(value){let x=value&&typeof value==='object'?value:{};return {...defaults(),...x,athletes:(x.athletes||[]).map(a=>({...a,groups:Array.isArray(a.groups)?a.groups:(a.group?[a.group]:[])})),settings:{...defaults().settings,...(x.settings||{})}}}
+function normalizeCloudData(value){let x=value&&typeof value==='object'?value:{};return {...defaults(),...x,athletes:(x.athletes||[]).map(a=>({...a,active:a.active!==false,groups:Array.isArray(a.groups)?a.groups:(a.group?[a.group]:[])})),settings:{...defaults().settings,...(x.settings||{})}}}
 async function writeCloudData(){if(!authClient||!cloudUserId)throw new Error('Brak zalogowanego użytkownika');let updatedAt=new Date().toISOString(),snapshot=JSON.parse(JSON.stringify(db));if(currentClubRole==='vice_president'){const {data,error}=await authClient.rpc('save_club_data_for_account',{new_payload:snapshot});if(error)throw error;updatedAt=data?.updated_at||updatedAt}else{let {error}=await authClient.from('dojo_data').upsert({user_id:cloudUserId,payload:snapshot,updated_at:updatedAt},{onConflict:'user_id'});if(error)throw error}lastCloudWriteAt=updatedAt;localStorage.setItem(LOCAL_MODIFIED_KEY,updatedAt);localStorage.setItem(LOCAL_OWNER_KEY,cloudUserId);syncStatus('Dane zsynchronizowane')}
 async function initializeCloudData(){
  cloudReady=false;syncStatus('Łączenie z chmurą…');
