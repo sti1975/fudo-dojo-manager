@@ -24,7 +24,7 @@ begin
 
   select role into caller_role from public.club_members
   where user_id=caller and active=true;
-  if caller_role <> 'vice_president' then
+  if caller_role is distinct from 'vice_president' then
     raise exception 'Only the vice president can confirm club payments';
   end if;
 
