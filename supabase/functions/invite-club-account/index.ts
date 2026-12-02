@@ -49,9 +49,20 @@ Deno.serve(async (req) => {
     relationship: String(link.relationship ?? "parent"),
   })).filter(link => link.athlete_id);
   const legacyIds = Array.isArray(body.athleteIds) ? body.athleteIds.map(x => String(x).trim()).filter(Boolean) : [];
-  const linksById = new Map(normalizedLinks.map(link => [link.athlete_id, link]));
-  for (const id of legacyIds) if (!linksById.has(id)) linksById.set(id, { athlete_id: id, relationship: role === "athlete" ? "self" : "parent" });
-  const athleteLinks = [...linksById.values()];
+  const athleteLinks: { athlete_id: string; relationship: string }[] = [];
+  const seenAthleteIds = new Set<string>();
+  for (const link of normalizedLinks) {
+    if (!seenAthleteIds.has(link.athlete_id)) {
+      athleteLinks.push(link);
+      seenAthleteIds.add(link.athlete_id);
+    }
+  }
+  for (const id of legacyIds) {
+    if (!seenAthleteIds.has(id)) {
+      athleteLinks.push({ athlete_id: id, relationship: role === "athlete" ? "self" : "parent" });
+      seenAthleteIds.add(id);
+    }
+  }
   const athleteIds = athleteLinks.map(link => link.athlete_id);
   if (athleteLinks.some(link => !["self", "parent", "guardian"].includes(link.relationship)))
     return json({ error: "Invalid athlete relationship" }, 400);
