@@ -4,7 +4,6 @@
 create or replace function public.guard_manager_membership()
 returns trigger
 language plpgsql
-security definer
 set search_path = public
 as $$
 begin
