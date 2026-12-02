@@ -1,6 +1,16 @@
 -- FUDŌ DŌJŌ manager: club-wide participant ranking and ranking privacy
 -- Run in Supabase SQL Editor after account_roles_and_photo_review.sql and account_data_access.sql.
 
+-- Existing athlete records become anonymous unless a user already opted out.
+update public.dojo_data d
+set payload=jsonb_set(d.payload,'{athletes}',coalesce((
+  select jsonb_agg(case when not (a ? 'rankingAnonymous')
+    then jsonb_set(a,'{rankingAnonymous}','true'::jsonb,true) else a end)
+  from jsonb_array_elements(coalesce(d.payload->'athletes','[]'::jsonb)) a
+),'[]'::jsonb),true)
+where jsonb_typeof(d.payload->'athletes')='array'
+  and exists(select 1 from jsonb_array_elements(d.payload->'athletes') a where not (a ? 'rankingAnonymous'));
+
 create or replace function public.get_club_public_ranking()
 returns jsonb
 language plpgsql
@@ -32,7 +42,7 @@ begin
     'last',a->>'last',
     'rank',coalesce(a->>'rank',''),
     'groups',coalesce(a->'groups',jsonb_build_array(coalesce(a->>'group',''))),
-    'rankingAnonymous',coalesce((a->>'rankingAnonymous')::boolean,false),
+    'rankingAnonymous',coalesce((a->>'rankingAnonymous')::boolean,true),
     'points',
       coalesce((
         select sum(day_points) from (
@@ -84,8 +94,8 @@ declare
 begin
   if caller is null then raise exception 'Authentication required'; end if;
   select role into caller_role from public.club_members where user_id=caller and active=true;
-  if caller_role is null or caller_role not in ('parent','athlete') then raise exception 'Only participant accounts can change ranking visibility'; end if;
-  if not exists(select 1 from public.athlete_account_links l where l.user_id=caller and l.athlete_id::text=target_athlete_id) then
+  if caller_role is null or caller_role not in ('manager','parent','athlete') then raise exception 'Only the manager or participant accounts can change ranking visibility'; end if;
+  if caller_role in ('parent','athlete') and not exists(select 1 from public.athlete_account_links l where l.user_id=caller and l.athlete_id::text=target_athlete_id) then
     raise exception 'This athlete profile is not linked to your account';
   end if;
   select user_id into manager_id from public.club_members where role='manager' and active=true order by created_at limit 1;
