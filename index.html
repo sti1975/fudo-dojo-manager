@@ -70,7 +70,7 @@ function loadDB(){try{let x=JSON.parse(localStorage.getItem(DBKEY)||'{}');return
 const LOCAL_MODIFIED_KEY=DBKEY+'_modified';
 const LOCAL_OWNER_KEY=DBKEY+'_owner';
 let cloudReady=false,cloudUserId=null,cloudChannel=null,cloudSaveTimer=null,lastCloudWriteAt=null;
-let currentClubRole='manager';
+let currentClubRole='unassigned';
 function syncStatus(message){let el=document.getElementById('syncStatus');if(el)el.textContent=message}
 function normalizeCloudData(value){let x=value&&typeof value==='object'?value:{};return {...defaults(),...x,athletes:(x.athletes||[]).map(a=>({...a,groups:Array.isArray(a.groups)?a.groups:(a.group?[a.group]:[])})),settings:{...defaults().settings,...(x.settings||{})}}}
 async function writeCloudData(){if(!authClient||!cloudUserId)throw new Error('Brak zalogowanego użytkownika');let updatedAt=new Date().toISOString();let snapshot=JSON.parse(JSON.stringify(db));let {error}=await authClient.from('dojo_data').upsert({user_id:cloudUserId,payload:snapshot,updated_at:updatedAt},{onConflict:'user_id'});if(error)throw error;lastCloudWriteAt=updatedAt;localStorage.setItem(LOCAL_MODIFIED_KEY,updatedAt);localStorage.setItem(LOCAL_OWNER_KEY,cloudUserId);syncStatus('Dane zsynchronizowane')}
@@ -83,7 +83,7 @@ async function initializeCloudData(){
   cloudUserId=userData.user.id;
   let {data:membership,error:membershipError}=await authClient.from('club_members').select('role,active').eq('user_id',cloudUserId).maybeSingle();
   if(membershipError)throw membershipError;
-  currentClubRole=membership?.active?membership.role:'manager';
+  currentClubRole=membership?.active?membership.role:'unassigned';
   if(currentClubRole==='vice_president'||currentClubRole==='parent'||currentClubRole==='athlete'){
    let {data:shared,error:sharedError}=await authClient.rpc('get_club_data_for_account');
    if(sharedError)throw sharedError;
