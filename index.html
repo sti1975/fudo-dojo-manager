@@ -263,7 +263,7 @@ function groupLabel(a){return athleteGroups(a).join(', ')||a?.group||'—'}
 
 let managerTestView='';
 function managerSelfAthlete(){const id=$('managerAthleteLinkSelect')?.value||'';return db.athletes.find(a=>a.id===id&&a.active)||db.athletes.find(a=>a.active)||null}
-function managerTestChild(self){let list=db.athletes.filter(a=>a.active&&a.id!==self?.id);return list.find(a=>/jan/i.test(a.first)&&/purczy/i.test(a.last))||list[0]||null}
+function managerTestChild(self){let list=db.athletes.filter(a=>a.active!==false&&a.id!==self?.id);return list.find(a=>/jan/i.test(a.first)&&/purczy/i.test(a.last))||list[0]||null}
 function enterManagerTestView(mode){
  if(currentClubRole!=='manager'&&currentClubRole!=='legacy_manager'){alert('Testowe widoki są dostępne tylko dla kierownika.');return}
  managerTestView=mode;document.body.classList.add('test-view-mode');document.body.classList.remove('manager-test-enabled');
