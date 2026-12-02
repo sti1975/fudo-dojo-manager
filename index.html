@@ -206,7 +206,7 @@ const today=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()
 const monthNow=()=>today().slice(0,7);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const groups=['Początkująca','Zaawansowana','Zawodnicy','Zawodnicy kata'];
-const types={general:{name:'Ogólny',present:2,absent:-5},kata:{name:'Kata',present:5,absent:0},kumite:{name:'Kumite',present:5,absent:0},special:{name:'Specjalny',present:5,absent:0},individual:{name:'Indywidualny',present:5,absent:0},combined:{name:'Łączony',present:2,absent:-5},event:{name:'Event',present:7,absent:0},cancelled:{name:'Odwołany',present:0,absent:0}};
+const types={general:{name:'Ogólny',present:2,absent:-5},kata:{name:'Kata',present:5,absent:0},kumite:{name:'Kumite',present:5,absent:0},special:{name:'Specjalny',present:7,absent:0},individual:{name:'Indywidualny',present:0,absent:0},combined:{name:'Łączony',present:2,absent:-5},event:{name:'Event',present:7,absent:0},cancelled:{name:'Odwołany',present:0,absent:0}};
 function athleteGroups(a){return Array.isArray(a?.groups)?a.groups:(a?.group?[a.group]:[])}
 function athleteInGroup(a,g){return !g||g==='ALL'||athleteGroups(a).includes(g)||a?.group===g}
 function groupLabel(a){return athleteGroups(a).join(', ')||a?.group||'—'}
