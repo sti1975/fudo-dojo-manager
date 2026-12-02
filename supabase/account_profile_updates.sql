@@ -47,15 +47,16 @@ begin
       jsonb_set(
         jsonb_set(
           jsonb_set(
-            jsonb_set(a,'{birth}',coalesce(to_jsonb(new_birth::text),'null'::jsonb),true),
-            '{weight}',coalesce(to_jsonb(new_weight),'null'::jsonb),true),
-          '{weightDate}',case when new_weight is null then 'null'::jsonb else to_jsonb(current_date::text) end,true),
+            jsonb_set(
+              jsonb_set(a,'{birth}',coalesce(to_jsonb(new_birth::text),'null'::jsonb),true),
+              '{weight}',coalesce(to_jsonb(new_weight),'null'::jsonb),true),
+            '{weightDate}',case when new_weight is null then 'null'::jsonb else to_jsonb(current_date::text) end,true),
           '{phone}',coalesce(to_jsonb(nullif(btrim(new_phone),'')),'null'::jsonb),true),
         '{email}',coalesce(to_jsonb(nullif(lower(btrim(new_email)),'')),'null'::jsonb),true)
-    else a end
+    else a end order by ord
   ),'[]'::jsonb) into updated_athletes
-  from jsonb_array_elements(coalesce(source_payload->'athletes','[]'::jsonb)) a
-  where (a->>'id'=target_athlete_id) or (a->>'id'<>target_athlete_id);
+  from jsonb_array_elements(coalesce(source_payload->'athletes','[]'::jsonb))
+    with ordinality as athlete_rows(a,ord);
 
   if not exists(select 1 from jsonb_array_elements(coalesce(source_payload->'athletes','[]'::jsonb)) a where a->>'id'=target_athlete_id) then
     raise exception 'Athlete profile not found';
