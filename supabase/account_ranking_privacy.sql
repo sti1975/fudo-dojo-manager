@@ -1,16 +1,15 @@
 -- FUDŌ DŌJŌ manager: club-wide participant ranking and ranking privacy
 -- Run in Supabase SQL Editor after account_roles_and_photo_review.sql and account_data_access.sql.
 
--- Existing athlete records become anonymous unless a user already opted out.
+-- At rollout, set every existing athlete profile to anonymous.
+-- After this migration, each participant can opt out from their account settings,
+-- and the manager can explicitly override a profile setting.
 update public.dojo_data d
 set payload=jsonb_set(d.payload,'{athletes}',coalesce((
-  select jsonb_agg(case when not (a ? 'rankingAnonymous')
-    then jsonb_set(a,'{rankingAnonymous}','true'::jsonb,true) else a end)
+  select jsonb_agg(jsonb_set(a,'{rankingAnonymous}','true'::jsonb,true))
   from jsonb_array_elements(coalesce(d.payload->'athletes','[]'::jsonb)) a
 ),'[]'::jsonb),true)
-where jsonb_typeof(d.payload->'athletes')='array'
-  and exists(select 1 from jsonb_array_elements(d.payload->'athletes') a where not (a ? 'rankingAnonymous'));
-
+where jsonb_typeof(d.payload->'athletes')='array';
 create or replace function public.get_club_public_ranking()
 returns jsonb
 language plpgsql
