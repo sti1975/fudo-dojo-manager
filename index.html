@@ -158,33 +158,40 @@ async function renderClubAccounts(){
 }
 async function toggleClubMember(userId,active){const {data:me}=await authClient.auth.getUser();if(!active&&me?.user?.id===userId){alert('Nie możesz dezaktywować własnego konta kierownika.');return}if(!confirm(active?'Aktywować to konto?':'Dezaktywować to konto?'))return;const {error}=await authClient.from('club_members').update({active}).eq('user_id',userId);if(error){alert('Nie udało się zmienić statusu konta.');return}renderClubAccounts()}
 async function moderatePhoto(id,status){const note=status==='rejected'?(prompt('Powód odrzucenia (opcjonalnie):','')||''):'';const {data:userData}=await authClient.auth.getUser();const {error}=await authClient.from('athlete_profile_photo_reviews').update({status,moderator_id:userData.user.id,moderation_note:note,reviewed_at:new Date().toISOString()}).eq('id',id);if(error){alert('Nie udało się zapisać decyzji.');return}renderClubAccounts()}
+async function refreshClubView(){try{const {data,error}=await authClient.rpc('get_club_data_for_account');if(error)throw error;db=normalizeCloudData(data.payload);localStorage.setItem(DBKEY,JSON.stringify(db));renderAll()}catch(e){alert('Nie udało się odświeżyć danych ośrodka.')}}
 function applyRoleUI(){
  const tabs=[...document.querySelectorAll('#tabs [data-page]')];
  const isManager=currentClubRole==='manager'||currentClubRole==='legacy_manager';
- const allowed=isManager?null:
-  currentClubRole==='vice_president'?['home','athletes','points','payments','reports','settings']:
-  currentClubRole==='parent'||currentClubRole==='athlete'?['home','athletes','schedule','points','payments']:
-  ['home'];
+ const allowed=isManager?null:currentClubRole==='vice_president'?['home','athletes','points','payments','reports','settings']:currentClubRole==='parent'||currentClubRole==='athlete'?['home','athletes','schedule','points','payments']:['home'];
  tabs.forEach(b=>{b.style.display=allowed&&!allowed.includes(b.dataset.page)?'none':''});
  const readonly=!isManager;
- document.querySelectorAll('#appShell .btn').forEach(b=>{
-  if(readonly && !b.closest('#settings')&&!b.hasAttribute('data-readonly-allowed')) b.style.display='none';
- });
- if(readonly){document.querySelectorAll('#settings input[type=file]').forEach(b=>b.style.display='none');document.querySelectorAll('#settings button').forEach(b=>{const action=b.getAttribute('onclick')||'';if(action.startsWith('restore')||action.startsWith('clearData'))b.style.display='none'})}if(currentClubRole==='manager')renderInviteAthletes();
+ document.querySelectorAll('#appShell .btn').forEach(b=>{if(readonly&&!b.closest('#settings')&&!b.hasAttribute('data-readonly-allowed'))b.style.display='none'});
+ if(readonly){document.querySelectorAll('#settings input[type=file]').forEach(b=>b.style.display='none');document.querySelectorAll('#settings button').forEach(b=>{const action=b.getAttribute('onclick')||'';if(action.startsWith('restore')||action.startsWith('clearData'))b.style.display='none'})}
+ if(currentClubRole==='manager')renderInviteAthletes();
  if(currentClubRole==='vice_president'){
   document.querySelectorAll('#schedule .statusbtn, #athletes .statusbtn').forEach(b=>b.style.display='none');
-  document.querySelectorAll('#appShell input, #appShell select, #appShell textarea').forEach(el=>{
-   if(!el.closest('#settings'))el.disabled=true;
-  });
+  document.querySelectorAll('#appShell input, #appShell select, #appShell textarea').forEach(el=>{if(!el.closest('#settings'))el.disabled=true});
  }
  if(currentClubRole==='parent'||currentClubRole==='athlete'){
   document.querySelectorAll('#appShell .statusbtn').forEach(b=>b.style.display='none');
   document.querySelectorAll('#appShell input, #appShell select, #appShell textarea').forEach(el=>{if(!el.closest('#settings'))el.disabled=true});
  }
  if(!isManager){
-  const notice=document.createElement('div');notice.className='notice';
-  notice.textContent=currentClubRole==='vice_president'?'Tryb wiceprezesa: podgląd zawodników i punktów, eksport bazy oraz potwierdzanie wpłat.':'Konto nie ma aktywnej roli w ośrodku. Skontaktuj się z kierownikiem.';
-  const shell=document.getElementById('appShell');if(shell&&!shell.querySelector('[data-role-notice]')){notice.dataset.roleNotice='true';shell.insertBefore(notice,shell.firstChild)}
+  const notice=document.createElement('div');notice.className='notice';notice.dataset.roleNotice='true';
+  notice.textContent=currentClubRole==='vice_president'?'Tryb wiceprezesa: podgląd zawodników i punktów, eksport bazy oraz potwierdzanie wpłat.':(currentClubRole==='parent'||currentClubRole==='athlete'?'Widok konta rodzica / zawodnika. Możesz przełączać profil i odświeżać dane.':'Konto nie ma aktywnej roli w ośrodku. Skontaktuj się z kierownikiem.');
+  const shell=document.getElementById('appShell');
+  if(shell&&!shell.querySelector('[data-role-notice]')){
+   if(currentClubRole==='parent'||currentClubRole==='athlete'){
+    const label=document.createElement('label');label.textContent='Profil: ';label.style='display:block;margin-top:8px';
+    const select=document.createElement('select');select.id='linkedProfileSwitch';select.className='input';select.style='max-width:320px';
+    const all=document.createElement('option');all.value='';all.textContent='Wszystkie powiązane profile';select.appendChild(all);
+    db.athletes.forEach(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.first+' '+a.last;select.appendChild(o)});
+    select.value=activeLinkedProfileId;select.onchange=()=>{activeLinkedProfileId=select.value;renderAll()};
+    label.appendChild(select);notice.appendChild(label);
+   }
+   const refresh=document.createElement('button');refresh.className='btn secondary small';refresh.setAttribute('data-readonly-allowed','1');refresh.textContent='Odśwież dane';refresh.style='margin-top:8px';refresh.onclick=refreshClubView;notice.appendChild(refresh);
+   shell.insertBefore(notice,shell.firstChild);
+  }
  }
 }
 function subscribeCloudChanges(){if(!authClient||!cloudUserId)return;if(cloudChannel)authClient.removeChannel(cloudChannel);const uid=cloudUserId;cloudChannel=authClient.channel('dojo-data-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'dojo_data',filter:'user_id=eq.'+uid},payload=>{let row=payload.new;if(!row||!row.payload||row.user_id!==uid)return;let remoteAt=row.updated_at||'';let localAt=localStorage.getItem(LOCAL_MODIFIED_KEY)||'';if(remoteAt&&(remoteAt===lastCloudWriteAt||remoteAt<=localAt))return;db=normalizeCloudData(row.payload);localStorage.setItem(DBKEY,JSON.stringify(db));localStorage.setItem(LOCAL_MODIFIED_KEY,remoteAt||new Date().toISOString());localStorage.setItem(LOCAL_OWNER_KEY,uid);lastCloudWriteAt=remoteAt||null;renderAll();syncStatus('Zsynchronizowano zmianę z innego urządzenia')}).subscribe(status=>{if(status==='SUBSCRIBED')syncStatus('Synchronizacja aktywna');else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')syncStatus('Chmura chwilowo niedostępna')})}
