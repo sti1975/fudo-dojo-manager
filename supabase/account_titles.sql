@@ -9,7 +9,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = public
-as $
+as $guard$
 begin
   if tg_op = 'INSERT' then
     if new.title is not null and btrim(new.title) <> ''
@@ -26,7 +26,7 @@ begin
   end if;
   return new;
 end;
-$$;
+$guard$;
 
 drop trigger if exists guard_user_profile_title on public.user_profiles;
 create trigger guard_user_profile_title
