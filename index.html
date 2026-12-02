@@ -82,8 +82,8 @@ async function initializeCloudData(){
   if(userError)throw userError;if(!userData.user)throw new Error('Brak sesji użytkownika');
   cloudUserId=userData.user.id;
   let {data:membership,error:membershipError}=await authClient.from('club_members').select('role,active').eq('user_id',cloudUserId).maybeSingle();
-  if(membershipError)throw membershipError;
-  currentClubRole=membership?.active?membership.role:'unassigned';
+  if(membershipError){if(membershipError.code==='PGRST205'||membershipError.code==='42P01')currentClubRole='legacy_manager';else throw membershipError}
+  else currentClubRole=membership?.active?membership.role:'unassigned';
   if(currentClubRole==='vice_president'||currentClubRole==='parent'||currentClubRole==='athlete'){
    let {data:shared,error:sharedError}=await authClient.rpc('get_club_data_for_account');
    if(sharedError)throw sharedError;
@@ -160,12 +160,12 @@ async function toggleClubMember(userId,active){if(!confirm(active?'Aktywować to
 async function moderatePhoto(id,status){const note=status==='rejected'?(prompt('Powód odrzucenia (opcjonalnie):','')||''):'';const {data:userData}=await authClient.auth.getUser();const {error}=await authClient.from('athlete_profile_photo_reviews').update({status,moderator_id:userData.user.id,moderation_note:note,reviewed_at:new Date().toISOString()}).eq('id',id);if(error){alert('Nie udało się zapisać decyzji.');return}renderClubAccounts()}
 function applyRoleUI(){
  const tabs=[...document.querySelectorAll('#tabs [data-page]')];
- const allowed=currentClubRole==='manager'?null:
+ const isManager=currentClubRole==='manager'||currentClubRole==='legacy_manager';\n const allowed=isManager?null:
   currentClubRole==='vice_president'?['home','athletes','points','payments','reports','settings']:
   currentClubRole==='parent'||currentClubRole==='athlete'?['home','athletes','schedule','points','payments']:
   ['home'];
  tabs.forEach(b=>{b.style.display=allowed&&!allowed.includes(b.dataset.page)?'none':''});
- const readonly=currentClubRole!=='manager';
+ const readonly=!isManager;
  document.querySelectorAll('#appShell .btn').forEach(b=>{
   if(readonly && !b.closest('#settings')&&!b.hasAttribute('data-readonly-allowed')) b.style.display='none';
  });
@@ -190,7 +190,7 @@ function subscribeCloudChanges(){if(!authClient||!cloudUserId)return;if(cloudCha
 function queueCloudSave(){if(!cloudReady||!cloudUserId)return;if(cloudSaveTimer)clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(()=>syncCloudNow(),600)}
 async function syncCloudNow(){if(!cloudReady||!cloudUserId)return;try{syncStatus('Zapisywanie w chmurze…');await writeCloudData()}catch(e){syncStatus('Błąd synchronizacji — dane zapisane lokalnie');console.error('Supabase data save failed:',e)}}
 window.addEventListener('online',()=>syncCloudNow());
-function saveDB(){if(currentClubRole!=='manager'){db=loadDB();renderAll();alert('To konto ma uprawnienia tylko do podglądu.');return}localStorage.setItem(DBKEY,JSON.stringify(db));localStorage.setItem(LOCAL_MODIFIED_KEY,new Date().toISOString());renderAll();queueCloudSave()}
+function saveDB(){if(currentClubRole!=='manager'&&currentClubRole!=='legacy_manager'){db=loadDB();renderAll();alert('To konto ma uprawnienia tylko do podglądu.');return}localStorage.setItem(DBKEY,JSON.stringify(db));localStorage.setItem(LOCAL_MODIFIED_KEY,new Date().toISOString());renderAll();queueCloudSave()}
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const today=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
