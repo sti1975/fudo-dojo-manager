@@ -213,11 +213,12 @@ function applyRoleUI(){
  const tabs=[...document.querySelectorAll('#tabs [data-page]')];
  const isManager=currentClubRole==='manager'||currentClubRole==='legacy_manager';
  const isEditor=isManager||currentClubRole==='vice_president';
- const allowed=isEditor?null:currentClubRole==='parent'||currentClubRole==='athlete'?['home','athletes','schedule','points','payments']:['home'];
+ const allowed=isEditor?null:currentClubRole==='parent'||currentClubRole==='athlete'?['home','athletes','schedule','points','payments','settings']:['home'];
  tabs.forEach(b=>{b.style.display=allowed&&!allowed.includes(b.dataset.page)?'none':''});
  if(currentClubRole==='legacy_manager'||currentClubRole==='vice_president'){const accountsTab=document.querySelector('#tabs [data-page=accounts]');if(accountsTab)accountsTab.style.display='none'}
  const readonly=!isEditor;
  document.querySelectorAll('#appShell .btn').forEach(b=>{if(readonly&&!b.closest('#settings')&&!b.hasAttribute('data-readonly-allowed'))b.style.display='none'});
+ if(readonly&&(currentClubRole==='parent'||currentClubRole==='athlete')){document.querySelectorAll('#settings > .card').forEach(card=>{if(!['myAccountProfileCard','rankingPrivacyAccountCard'].includes(card.id)&&!card.querySelector('#myAccountFirstName'))card.style.display='none'});const title=document.querySelector('#settings .pagehead');if(title)title.querySelector('.sub').textContent='Ustawienia konta i anonimowość rankingu'}
  if(readonly){document.querySelectorAll('#settings input[type=file]').forEach(b=>b.style.display='none');document.querySelectorAll('#settings button').forEach(b=>{const action=b.getAttribute('onclick')||'';if(action.startsWith('restore')||action.startsWith('clearData'))b.style.display='none'})}
  if(currentClubRole==='vice_president'){const clear=document.querySelector('#settings button[onclick="clearData()"]');if(clear)clear.style.display='none'}
  if(currentClubRole==='manager')renderInviteAthletes();
