@@ -103,7 +103,7 @@ begin
         where r->>'athleteId' = any(linked_ids))), '[]'::jsonb), true);
 
   -- Do not return club-wide settings (such as payment configuration) to linked accounts.
-  filtered := jsonb_set(filtered, '{settings}', jsonb_build_object('monthlyFee',180), true);
+  filtered := jsonb_set(filtered, '{settings}', jsonb_build_object('monthlyFee',coalesce(source_payload#>'{settings,monthlyFee}','180'::jsonb)), true);
   return jsonb_build_object('role',caller_role,'payload',filtered);
 end;
 $$;
