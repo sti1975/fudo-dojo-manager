@@ -115,7 +115,47 @@ async function initializeCloudData(){
 }
 function renderInviteAthletes(){const role=$('inviteRole')?.value||'parent',field=$('inviteAthleteField');if(field)field.style.display=role==='vice_president'?'none':'block';const list=$('inviteAthleteList');if(!list)return;list.innerHTML=db.athletes.filter(a=>a.active).map(a=>'<label><input type="checkbox" value="'+esc(a.id)+'"> '+esc(a.first+' '+a.last)+'</label>').join('')||'<div class="empty">Brak aktywnych zawodników.</div>'}
 async function inviteClubAccount(){const result=$('inviteResult');if(result){result.className='authmsg';result.textContent='Wysyłanie zaproszenia…'}const role=$('inviteRole').value,email=$('inviteEmail').value.trim(),displayName=$('inviteDisplayName').value.trim(),athleteIds=[...document.querySelectorAll('#inviteAthleteList input:checked')].map(x=>x.value);if(role==='parent'&&!athleteIds.length){if(result)result.textContent='Wybierz przynajmniej jednego zawodnika.';return}if(role==='athlete'&&athleteIds.length!==1){if(result)result.textContent='Konto zawodnika musi być przypisane do dokładnie jednej osoby.';return}try{const {data,error}=await authClient.functions.invoke('invite-club-account',{body:{email,role,displayName,athleteIds}});if(error)throw error;if(data?.error)throw new Error(data.error);if(result){result.className='authmsg ok';result.textContent='Zaproszenie wysłane. '+(data.linkedAthleteCount||0)+' przypisanych profili.'}$('inviteEmail').value='';$('inviteDisplayName').value='';renderInviteAthletes();await renderClubAccounts()}catch(e){if(result)result.textContent=e?.message||'Nie udało się wysłać zaproszenia.'}}
-async function renderClubAccounts(){if(currentClubRole!=='manager')return;const list=$('clubAccountList'),photos=$('photoReviewList');if(list)list.innerHTML='<div class="empty">Ładowanie…</div>';if(photos)photos.innerHTML='<div class="empty">Ładowanie…</div>';try{const {data:members,error}=await authClient.from('club_members').select('user_id,role,active,created_at,user_profiles(display_name,email),athlete_account_links(athlete_id)').order('created_at');if(error)throw error;if(list)list.innerHTML=(members||[]).map(m=>{const p=Array.isArray(m.user_profiles)?m.user_profiles[0]:m.user_profiles,linked=(m.athlete_account_links||[]).map(l=>{let a=db.athletes.find(x=>x.id===l.athlete_id);return a?esc(a.first+' '+a.last):'Profil nie znaleziony'}).join(', ');return '<div class="item"><div class="info"><div class="name">'+esc(p?.display_name||p?.email||m.user_id)+'</div><div class="muted">'+esc(m.role)+' · '+(m.active?'aktywne':'nieaktywne')+'</div><div class="muted">'+esc(p?.email||'')+'</div><div class="muted">'+esc(linked||'Bez przypisanego profilu')+'</div></div><button class="btn small secondary" onclick="toggleClubMember(\\''+m.user_id+'\\','+(!m.active)+')">'+(m.active?'Dezaktywuj':'Aktywuj')+'</button></div>'}).join('')||'<div class="empty">Nie ma jeszcze dodatkowych kont.</div>';const {data:pending,error:photoError}=await authClient.from('athlete_profile_photo_reviews').select('id,athlete_id,uploaded_by,object_path,status,created_at').eq('status','pending').order('created_at');if(photoError)throw photoError;if(photos){photos.innerHTML='';if(!pending?.length)photos.innerHTML='<div class="empty">Brak zdjęć oczekujących.</div>';for(const p of pending||[]){const a=db.athletes.find(x=>x.id===p.athlete_id),{data:sign,error:signError}=await authClient.storage.from('athlete-profile-photos').createSignedUrl(p.object_path,300),item=document.createElement('div');item.className='item';const info=document.createElement('div');info.className='info';const name=document.createElement('div');name.className='name';name.textContent=a?a.first+' '+a.last:'Profil zawodnika';info.appendChild(name);if(!signError&&sign?.signedUrl){const img=document.createElement('img');img.src=sign.signedUrl;img.alt='Zdjęcie do weryfikacji';img.style='width:90px;height:90px;object-fit:cover;border-radius:12px;margin:8px 0';info.appendChild(img)}const note=document.createElement('div');note.className='muted';note.textContent='Przesłano: '+new Date(p.created_at).toLocaleString('pl-PL');info.appendChild(note);const actions=document.createElement('div');actions.className='actions';const yes=document.createElement('button');yes.className='btn small';yes.textContent='Zatwierdź';yes.onclick=()=>moderatePhoto(p.id,'approved');const no=document.createElement('button');no.className='btn small secondary';no.textContent='Odrzuć';no.onclick=()=>moderatePhoto(p.id,'rejected');actions.append(yes,no);item.append(info,actions);photos.appendChild(item)}}renderInviteAthletes()}catch(e){if(list)list.innerHTML='<div class="empty">Nie udało się pobrać kont. Sprawdź wdrożenie SQL i uprawnienia.</div>';console.error(e)}}
+async function renderClubAccounts(){
+ if(currentClubRole!=='manager')return;
+ const list=$('clubAccountList'),photos=$('photoReviewList');
+ if(list)list.innerHTML='<div class="empty">Ładowanie…</div>';
+ if(photos)photos.innerHTML='<div class="empty">Ładowanie…</div>';
+ try{
+  const {data:members,error}=await authClient.from('club_members').select('user_id,role,active,created_at').order('created_at');
+  if(error)throw error;
+  const ids=(members||[]).map(m=>m.user_id);
+  const [profilesResult,linksResult]=ids.length?await Promise.all([
+   authClient.from('user_profiles').select('user_id,display_name,email').in('user_id',ids),
+   authClient.from('athlete_account_links').select('user_id,athlete_id').in('user_id',ids)
+  ]):[{data:[],error:null},{data:[],error:null}];
+  if(profilesResult.error)throw profilesResult.error;if(linksResult.error)throw linksResult.error;
+  const profiles=new Map((profilesResult.data||[]).map(p=>[p.user_id,p]));
+  const links=linksResult.data||[];
+  if(list)list.innerHTML=(members||[]).map(m=>{
+   const p=profiles.get(m.user_id),linked=links.filter(l=>l.user_id===m.user_id).map(l=>{const a=db.athletes.find(x=>x.id===l.athlete_id);return a?esc(a.first+' '+a.last):'Profil nie znaleziony'}).join(', ');
+   return '<div class="item"><div class="info"><div class="name">'+esc(p?.display_name||p?.email||m.user_id)+'</div><div class="muted">'+esc(m.role)+' · '+(m.active?'aktywne':'nieaktywne')+'</div><div class="muted">'+esc(p?.email||'')+'</div><div class="muted">'+esc(linked||'Bez przypisanego profilu')+'</div></div><button class="btn small secondary" onclick="toggleClubMember(\\''+m.user_id+'\\','+(!m.active)+')">'+(m.active?'Dezaktywuj':'Aktywuj')+'</button></div>';
+  }).join('')||'<div class="empty">Nie ma jeszcze dodatkowych kont.</div>';
+  const {data:pending,error:photoError}=await authClient.from('athlete_profile_photo_reviews').select('id,athlete_id,uploaded_by,object_path,status,created_at').eq('status','pending').order('created_at');
+  if(photoError)throw photoError;
+  if(photos){
+   photos.innerHTML='';if(!pending?.length)photos.innerHTML='<div class="empty">Brak zdjęć oczekujących.</div>';
+   for(const p of pending||[]){
+    const a=db.athletes.find(x=>x.id===p.athlete_id);
+    const {data:sign,error:signError}=await authClient.storage.from('athlete-profile-photos').createSignedUrl(p.object_path,300);
+    const item=document.createElement('div');item.className='item';
+    const info=document.createElement('div');info.className='info';
+    const name=document.createElement('div');name.className='name';name.textContent=a?a.first+' '+a.last:'Profil zawodnika';info.appendChild(name);
+    if(!signError&&sign?.signedUrl){const img=document.createElement('img');img.src=sign.signedUrl;img.alt='Zdjęcie do weryfikacji';img.style='width:90px;height:90px;object-fit:cover;border-radius:12px;margin:8px 0';info.appendChild(img)}
+    const note=document.createElement('div');note.className='muted';note.textContent='Przesłano: '+new Date(p.created_at).toLocaleString('pl-PL');info.appendChild(note);
+    const actions=document.createElement('div');actions.className='actions';
+    const yes=document.createElement('button');yes.className='btn small';yes.textContent='Zatwierdź';yes.onclick=()=>moderatePhoto(p.id,'approved');
+    const no=document.createElement('button');no.className='btn small secondary';no.textContent='Odrzuć';no.onclick=()=>moderatePhoto(p.id,'rejected');
+    actions.append(yes,no);item.append(info,actions);photos.appendChild(item);
+   }
+  }
+  renderInviteAthletes();
+ }catch(e){if(list)list.innerHTML='<div class="empty">Nie udało się pobrać kont. Sprawdź wdrożenie SQL i uprawnienia.</div>';console.error(e)}
+}
 async function toggleClubMember(userId,active){if(!confirm(active?'Aktywować to konto?':'Dezaktywować to konto?'))return;const {error}=await authClient.from('club_members').update({active}).eq('user_id',userId);if(error){alert('Nie udało się zmienić statusu konta.');return}renderClubAccounts()}
 async function moderatePhoto(id,status){const note=status==='rejected'?(prompt('Powód odrzucenia (opcjonalnie):','')||''):'';const {data:userData}=await authClient.auth.getUser();const {error}=await authClient.from('athlete_profile_photo_reviews').update({status,moderator_id:userData.user.id,moderation_note:note,reviewed_at:new Date().toISOString()}).eq('id',id);if(error){alert('Nie udało się zapisać decyzji.');return}renderClubAccounts()}
 function applyRoleUI(){
@@ -129,7 +169,7 @@ function applyRoleUI(){
  document.querySelectorAll('#appShell .btn').forEach(b=>{
   if(readonly && !b.closest('#settings')) b.style.display='none';
  });
- if(readonly){document.querySelectorAll('#settings input[type=file],#settings .btn.danger,#settings button[onclick^=\\"restore\\"],#settings button[onclick^=\\"clearData\\"]').forEach(b=>b.style.display='none')}if(currentClubRole==='manager')renderInviteAthletes();
+ if(readonly){document.querySelectorAll('#settings input[type=file]').forEach(b=>b.style.display='none');document.querySelectorAll('#settings button').forEach(b=>{const action=b.getAttribute('onclick')||'';if(action.startsWith('restore')||action.startsWith('clearData'))b.style.display='none'})}if(currentClubRole==='manager')renderInviteAthletes();
  if(currentClubRole==='vice_president'){
   document.querySelectorAll('#appShell .statusbtn').forEach(b=>b.style.display='none');
   document.querySelectorAll('#appShell input, #appShell select, #appShell textarea').forEach(el=>{
