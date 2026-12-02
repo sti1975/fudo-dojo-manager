@@ -171,11 +171,11 @@ function applyRoleUI(){
  if(currentClubRole==='manager')renderInviteAthletes();
  if(currentClubRole==='vice_president'){
   document.querySelectorAll('#schedule .statusbtn, #athletes .statusbtn').forEach(b=>b.style.display='none');
-  document.querySelectorAll('#appShell input, #appShell select, #appShell textarea').forEach(el=>{if(!el.closest('#settings'))el.disabled=true});
+  ['adjAthlete','adjValue','adjDate','adjReason','payFee'].forEach(id=>{const el=$(id);if(el)el.disabled=true});
  }
  if(currentClubRole==='parent'||currentClubRole==='athlete'){
   document.querySelectorAll('#appShell .statusbtn').forEach(b=>b.style.display='none');
-  document.querySelectorAll('#appShell input, #appShell select, #appShell textarea').forEach(el=>{if(!el.closest('#settings'))el.disabled=true});
+  const fee=$('payFee');if(fee)fee.disabled=true;
  }
  if(!isManager){
   const notice=document.createElement('div');notice.className='notice';notice.dataset.roleNotice='true';
