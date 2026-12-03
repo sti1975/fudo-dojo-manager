@@ -65,6 +65,12 @@ try {
     fail('invite-club-account source must support the documented service-role secret names');
   }
   if (!edge.includes('Only the club manager can invite accounts')) fail('Invite function must enforce manager-only invitations');
+  if (!edge.includes('APP_URL') || !edge.includes('redirectTo: redirectTo.toString()')) {
+    fail('Invite function must send email confirmations back to the deployed app URL');
+  }
+  if (!html.includes("getSession()") || !html.includes("Link nie utworzył aktywnej sesji")) {
+    fail('Password setup must verify an active recovery/invite session and explain missing sessions');
+  }
 
   if (/Nie ma synchronizacji z innymi urządzeniami|nadal jest zapisywana lokalnie.*Nie jest.*synchronizowana/i.test(readme)) {
     fail('README contains outdated claims that the app has no cloud synchronization');
