@@ -214,7 +214,7 @@ async function initAuth(){
   let authEventVersion=0;
   authClient.auth.onAuthStateChange((event,session)=>{
    authDebug('auth event',event+'; session='+!!session+'; emailCallback='+hasEmailAuthCallback);authEventVersion++;
-   if(event==='PASSWORD_RECOVERY'||(session&&requiresPasswordSetup(session.user))){
+   if(event==='PASSWORD_RECOVERY'||event==='USER_UPDATED'&&passwordRecoveryMode||(session&&requiresPasswordSetup(session.user))){
     passwordRecoveryMode=true;setAuthenticated(session?.user||null);
     $('loginForm').classList.add('hidden');$('forgotPasswordBtn').classList.add('hidden');$('resetRequestForm').classList.add('hidden');$('passwordRecoveryForm').classList.remove('hidden');
     $('emailLinkAccount').textContent=session?.user?.email||'Adres e-mail niedostępny';authMessage('Link do zmiany hasła jest aktywny. Sprawdź adres konta przed kontynuowaniem.',true);return;
