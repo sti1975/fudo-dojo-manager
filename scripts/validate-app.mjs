@@ -1,0 +1,83 @@
+import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+
+const fail = message => {
+  console.error(`FAIL: ${message}`);
+  process.exitCode = 1;
+};
+const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+
+const [html, config, sw, edge, manifestText, readme] = await Promise.all([
+  read('../index.html'),
+  read('../config.js'),
+  read('../sw.js'),
+  read('../supabase/functions/invite-club-account/index.ts'),
+  read('../manifest.webmanifest'),
+  read('../README.txt')
+]);
+
+const temp = await mkdtemp(join(tmpdir(), 'fudo-check-'));
+try {
+  const checkJs = async (name, source, extension = '.js') => {
+    const file = join(temp, name + extension);
+    await writeFile(file, source, 'utf8');
+    const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+    if (result.status !== 0) fail(`${name} syntax error:\n${result.stderr || result.stdout}`);
+  };
+
+  await checkJs('config', config);
+  await checkJs('service-worker', sw);
+
+  let inlineCount = 0;
+  const scriptPattern = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi;
+  for (const match of html.matchAll(scriptPattern)) {
+    const attrs = match[1] || '';
+    const source = match[2] || '';
+    if (/\\bsrc\\s*=/.test(attrs) || !source.trim()) continue;
+    const type = attrs.match(/\\btype\\s*=\\s*["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    if (type && !['text/javascript', 'application/javascript', 'module'].includes(type)) continue;
+    inlineCount++;
+    await checkJs(`inline-${inlineCount}`, source, type === 'module' ? '.mjs' : '.js');
+  }
+  if (inlineCount < 1) fail('No inline JavaScript blocks found in index.html');
+
+  let manifest;
+  try { manifest = JSON.parse(manifestText); }
+  catch (error) { fail(`manifest.webmanifest is not valid JSON: ${error.message}`); }
+
+  if (!/window\\.SUPABASE_URL\\s*=\\s*['"]https:\\/\\//.test(config)) fail('config.js must define a Supabase HTTPS URL');
+  if (!/window\\.SUPABASE_ANON_KEY\\s*=\\s*['"][^'"]+['"]/.test(config)) fail('config.js must define a non-empty public/anon key');
+  if (/window\\.SUPABASE_SERVICE_ROLE_KEY\\s*=|window\\.SERVICE_ROLE_KEY\\s*=|window\\.SUPABASE_SECRET_KEY\\s*=/.test(config)) {
+    fail('A server secret assignment must never be present in config.js');
+  }
+
+  for (const token of ['dojo_data', 'get_club_data_for_account', 'club_members']) {
+    if (!html.includes(token)) fail(`index.html is missing expected Supabase integration token: ${token}`);
+  }
+
+  if (!/const CACHE\\s*=\\s*['"]fudo-dojo-manager-v\\d+['"]/.test(sw)) fail('Service worker cache must have an explicit version');
+  if (!sw.includes('isConfig') || !sw.includes('isDocument')) fail('Service worker must use network-first handling for document and config');
+  if (sw.includes('fudo-dojo-manager-v102')) fail('Old v102 service-worker cache key remains');
+
+  if (!edge.includes('SUPABASE_SERVICE_ROLE_KEY') || !edge.includes('SERVICE_ROLE_KEY')) {
+    fail('invite-club-account source must support the documented service-role secret names');
+  }
+  if (!edge.includes('Only the club manager can invite accounts')) fail('Invite function must enforce manager-only invitations');
+
+  if (/Nie ma synchronizacji z innymi urządzeniami|nadal jest zapisywana lokalnie.*Nie jest.*synchronizowana/i.test(readme)) {
+    fail('README contains outdated claims that the app has no cloud synchronization');
+  }
+  if (!readme.includes('Supabase') || !readme.includes('service_role')) fail('README must document Supabase and secret handling');
+
+  if (manifest && (!manifest.name || !manifest.start_url)) fail('manifest must include name and start_url');
+
+  if (process.exitCode) {
+    console.error('FUDŌ checks failed.');
+  } else {
+    console.log(`FUDŌ checks passed: config.js, sw.js, ${inlineCount} inline script(s), manifest, Supabase wiring, and deployment documentation.`);
+  }
+} finally {
+  await rm(temp, { recursive: true, force: true });
+}
