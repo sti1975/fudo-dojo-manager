@@ -76,6 +76,9 @@ try {
     fail('README contains outdated claims that the app has no cloud synchronization');
   }
   if (!readme.includes('Supabase') || !readme.includes('service_role')) fail('README must document Supabase and secret handling');
+  for (const token of ['Site URL', 'Redirect URL', 'Email Templates']) {
+    if (!readme.includes(token)) fail('README must document Auth email setup: ' + token);
+  }
 
   if (manifest && (!manifest.name || !manifest.start_url)) fail('manifest must include name and start_url');
 
