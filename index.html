@@ -82,7 +82,7 @@ body.password-recovery-mode #appShell{display:none!important}body.password-recov
 <div class="card"><h3>Przechowywanie</h3><p class="sub">Dane znajdują się w pamięci lokalnej przeglądarki na tym urządzeniu. Eksportuj kopię regularnie. Usunięcie danych przeglądarki może skasować bazę.</p><button class="btn danger wide" onclick="clearData()">Usuń wszystkie dane</button></div>
 <div class="notice">Nie wpisuj haseł bankowych. Przed przechowywaniem danych osobowych dzieci należy zabezpieczyć urządzenie, ograniczyć dostęp i mieć zgodę oraz podstawę przetwarzania danych zgodnie z polityką klubu.</div></section>
 <footer class="footerhint app-footer"><div><strong>FUDŌ DŌJŌ manager</strong></div><div>© 2026 Fudō Dōjō Kyokushin Karate Jastrzębie-Zdrój</div><div>Wszelkie prawa zastrzeżone · <a href="mailto:fudodojo.jastrzebie@gmail.com">Kontakt klubowy</a></div></footer></div>
-<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v84</strong></footer>
+<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v85</strong></footer>
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
@@ -275,7 +275,7 @@ function applyRoleUI(){
  const shell=document.getElementById('appShell');if(!shell)return;shell.querySelectorAll('[data-role-notice]').forEach(n=>n.remove());
  const notice=document.createElement('div');notice.className='notice';notice.dataset.roleNotice='true';
  if(accountClubRole==='vice_president'){
-  notice.textContent='Wiceprezes — dostęp do podglądu. Edycja danych klubu, kont i ustawień jest zablokowana.';
+  notice.textContent='Wiceprezes — podgląd pełnych danych, raporty do pobrania i możliwość odnotowania wpłat. Edycja danych klubu, kont i ustawień jest zablokowana.';
   const label=document.createElement('label');label.textContent='Tryb konta: ';label.style='display:block;margin-top:8px';
   const select=document.createElement('select');select.id='accountViewSwitch';select.className='input';select.style='max-width:320px';
   const options=[['vice_president','Wiceprezes']];
@@ -471,7 +471,7 @@ function renderPayments(){
  $('paymentList').innerHTML=arr.map(a=>{
   const fee=athleteFee(a),p=db.payments.find(x=>x.athleteId===a.id&&x.month===month),paid=!!p;
   const canMark=currentClubRole==='vice_president'||isManagerRole();
-  const button=canMark&&a.feeExempt!==true?'<button class="statusbtn '+(paid?'present':'absent')+'" onclick="togglePayment(\''+a.id+'\',\''+month+'\','+fee+')">'+(paid?'Wpłata odnotowana':'Oznacz wpłatę')+'</button>':a.feeExempt===true?'<span class="tag green">Zwolniony</span>':'';
+  const button=canMark&&a.feeExempt!==true?'<button class="statusbtn '+(paid?'present':'absent')+'" '+(currentClubRole==='vice_president'&&paid?'disabled':'')+' onclick="togglePayment(\''+a.id+'\',\''+month+'\','+fee+')">'+(paid?'Wpłata odnotowana':'Oznacz wpłatę')+'</button>':a.feeExempt===true?'<span class="tag green">Zwolniony</span>':'';
   return '<div class="attendance-row"><div class="info"><div class="name">'+esc(a.first+' '+a.last)+'</div><div class="muted">'+(a.feeExempt===true?'Zwolniony z opłat':paid?'Wpłata odnotowana: '+esc(p.amount)+' zł · '+esc(p.date||''):'Należność: '+fee+' zł')+(a.feeExempt===true?'':a.monthlyFee!==null&&a.monthlyFee!==undefined&&a.monthlyFee!==''?' · składka indywidualna':'')+'</div></div>'+button+'</div>'
  }).join('')||'<div class="empty">Brak aktywnych zawodników.</div>'
 }
