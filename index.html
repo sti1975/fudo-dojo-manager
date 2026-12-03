@@ -82,7 +82,7 @@ body.password-recovery-mode #appShell{display:none!important}body.password-recov
 <div class="card"><h3>Przechowywanie</h3><p class="sub">Dane znajdują się w pamięci lokalnej przeglądarki na tym urządzeniu. Eksportuj kopię regularnie. Usunięcie danych przeglądarki może skasować bazę.</p><button class="btn danger wide" onclick="clearData()">Usuń wszystkie dane</button></div>
 <div class="notice">Nie wpisuj haseł bankowych. Przed przechowywaniem danych osobowych dzieci należy zabezpieczyć urządzenie, ograniczyć dostęp i mieć zgodę oraz podstawę przetwarzania danych zgodnie z polityką klubu.</div></section>
 <footer class="footerhint app-footer"><div><strong>FUDŌ DŌJŌ manager</strong></div><div>© 2026 Fudō Dōjō Kyokushin Karate Jastrzębie-Zdrój</div><div>Wszelkie prawa zastrzeżone · <a href="mailto:fudodojo.jastrzebie@gmail.com">Kontakt klubowy</a></div></footer></div>
-<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v85</strong></footer>
+<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v86</strong></footer>
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
@@ -283,6 +283,8 @@ function applyRoleUI(){
   options.forEach(([value,labelText])=>{const o=document.createElement('option');o.value=value;o.textContent=labelText;select.appendChild(o)});select.value=accountView;
   select.onchange=()=>{applyAccountView(select.value);applyRoleUI();renderAll();const home=document.querySelector('#tabs [data-page="home"]');if(home)home.click()};
   label.appendChild(select);notice.appendChild(label);
+ }else if(isManagerRole()){
+  notice.textContent=currentClubRole==='legacy_manager'?'Konto kierownika ośrodka aktywne — tryb zgodności.':'Rola kierownika ośrodka aktywna. Masz pełny dostęp do zarządzania klubem.';
  }else{
   notice.textContent=currentClubRole==='parent'||currentClubRole==='athlete'?'Widok konta rodzica / zawodnika. Możesz przeglądać przypisany profil i odświeżać dane.':'Konto nie ma aktywnej roli w ośrodku. Skontaktuj się z kierownikiem.';
   if(currentClubRole==='parent'||currentClubRole==='athlete'){const label=document.createElement('label');label.textContent='Profil: ';label.style='display:block;margin-top:8px';const select=document.createElement('select');select.id='linkedProfileSwitch';select.className='input';select.style='max-width:320px';participantLinks.forEach(link=>{const a=db.athletes.find(x=>x.id===link.athlete_id);if(!a)return;const o=document.createElement('option');o.value=a.id;o.textContent=a.first+' '+a.last+(link.relationship==='self'?' · Mój profil':' · Dziecko / podopieczny');select.appendChild(o)});select.value=activeLinkedProfileId;select.onchange=()=>{activeLinkedProfileId=select.value;renderAll()};label.appendChild(select);notice.appendChild(label)}
