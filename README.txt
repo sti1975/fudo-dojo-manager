@@ -67,3 +67,14 @@ Aplikacja może przechowywać dane zawodników, w tym dane osób nieletnich. Ogr
 - **Błąd synchronizacji:** sprawdź status aplikacji, sesję Auth, logi Postgres/API i polityki RLS w Supabase.
 - **Błąd zaproszenia:** sprawdź logi Edge Function `invite-club-account`, sekret service role i uprawnienia kierownika.
 - **„Error in message stream” w ChatGPT:** to komunikat transportu odpowiedzi ChatGPT, nie kod aplikacji. Jeśli pojawia się równocześnie z błędem aplikacji, porównaj go z konsolą przeglądarki i logami Supabase; sam komunikat nie dowodzi awarii połączenia GitHub–Supabase.
+
+
+## E-maile i przekierowania Auth
+
+Docelowy adres aplikacji w Supabase Auth:
+- Site URL: https://sti1975.github.io/fudo-dojo-manager/
+- Redirect URL: https://sti1975.github.io/fudo-dojo-manager/
+
+Edge Function `invite-club-account` przekazuje jawny redirectTo do zaproszenia. Opcjonalny sekret `APP_URL` powinien wskazywać ten sam adres (funkcja ma bezpieczną wartość domyślną dla GitHub Pages).
+
+Treści wiadomości Auth (potwierdzenie adresu, zaproszenie i reset hasła) konfiguruje się w Supabase Dashboard → Authentication → Email Templates. Używaj `{{ .ConfirmationURL }}` jako linku, aby Supabase zachował swój bezpieczny przepływ potwierdzenia. Wiadomości trzeba ustawić osobno dla szablonów Confirmation, Invite i Reset Password.
