@@ -71,6 +71,9 @@ try {
   if (!html.includes("getSession()") || !html.includes("Link nie utworzył aktywnej sesji")) {
     fail('Password setup must verify an active recovery/invite session and explain missing sessions');
   }
+  if (/\$\('periodMonth'\)\.value|\$\('periodMonthField'\)/.test(html)) {
+    fail('Initialization must not access removed periodMonth controls');
+  }
   if (!html.includes("event==='SIGNED_IN'&&session&&!window.appInitialized") ||
       !html.includes("emailLinkAccount") ||
       !html.includes("Sprawdź adres konta przed ustawieniem hasła") ||
