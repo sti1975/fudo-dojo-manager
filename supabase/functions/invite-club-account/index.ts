@@ -198,7 +198,7 @@ Deno.serve(async (req: Request) => {
   const { data: invite, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
     email,
     {
-      data: { first_name: firstName, last_name: lastName, display_name: displayName },
+      data: { first_name: firstName, last_name: lastName, display_name: displayName, fudo_must_set_password: true },
       redirectTo: redirectTo.toString(),
     },
   );

@@ -75,13 +75,16 @@ try {
     fail('Initialization must not access removed periodMonth controls');
   }
   if (!html.includes("hasEmailAuthCallback") ||
-      !html.includes("event==='SIGNED_IN'&&session&&hasEmailAuthCallback") ||
-      !html.includes("emailLinkAccount") ||
-      !html.includes("cancelEmailPasswordSetup()") ||
-      !html.includes("Wróć do logowania bez zmiany hasła") ||
+      !html.includes("requiresPasswordSetup(user)") ||
+      !html.includes("fudo_must_set_password") ||
+      !html.includes("data:{fudo_must_set_password:false}") ||
+      !html.includes("Przed wejściem do aplikacji ustaw własne hasło do konta.") ||
       !html.includes("Do not silently restore a previous session on a normal app launch") ||
       !html.includes("authClient.auth.signOut({scope:'local'})")) {
-    fail('Normal app launches must show login; email-link callbacks must remain separate and safe');
+    fail('Invited accounts must set a password before app access; normal app launches must show login');
+  }
+  if (!edge.includes("fudo_must_set_password: true")) {
+    fail('Invite function must mark new accounts as requiring a password');
   }
 
   if (/Nie ma synchronizacji z innymi urządzeniami|nadal jest zapisywana lokalnie.*Nie jest.*synchronizowana/i.test(readme)) {
