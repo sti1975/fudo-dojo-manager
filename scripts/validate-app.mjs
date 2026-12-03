@@ -74,12 +74,14 @@ try {
   if (/\$\('periodMonth'\)\.value|\$\('periodMonthField'\)/.test(html)) {
     fail('Initialization must not access removed periodMonth controls');
   }
-  if (!html.includes("event==='SIGNED_IN'&&session&&!window.appInitialized") ||
+  if (!html.includes("hasEmailAuthCallback") ||
+      !html.includes("event==='SIGNED_IN'&&session&&hasEmailAuthCallback") ||
       !html.includes("emailLinkAccount") ||
-      !html.includes("Sprawdź adres konta przed ustawieniem hasła") ||
       !html.includes("cancelEmailPasswordSetup()") ||
-      !html.includes("Wróć do logowania bez zmiany hasła")) {
-    fail('Email-link sessions must show account identity and allow safe return without changing password');
+      !html.includes("Wróć do logowania bez zmiany hasła") ||
+      !html.includes("Do not silently restore a previous session on a normal app launch") ||
+      !html.includes("authClient.auth.signOut({scope:'local'})")) {
+    fail('Normal app launches must show login; email-link callbacks must remain separate and safe');
   }
 
   if (/Nie ma synchronizacji z innymi urządzeniami|nadal jest zapisywana lokalnie.*Nie jest.*synchronizowana/i.test(readme)) {
