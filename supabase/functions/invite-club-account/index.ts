@@ -187,9 +187,20 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // Always return invited users to the deployed app, never to Supabase's
+  // default Site URL (which may still be localhost from local development).
+  const appUrl = Deno.env.get("APP_URL") ?? "https://sti1975.github.io/fudo-dojo-manager/";
+  const redirectTo = new URL(appUrl);
+  if (redirectTo.protocol !== "https:" || !redirectTo.hostname) {
+    return json({ error: "Invalid APP_URL configuration" }, 500);
+  }
+
   const { data: invite, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
     email,
-    { data: { first_name: firstName, last_name: lastName, display_name: displayName } },
+    {
+      data: { first_name: firstName, last_name: lastName, display_name: displayName },
+      redirectTo: redirectTo.toString(),
+    },
   );
   if (inviteError || !invite.user) {
     console.error("invite email operation failed", inviteError?.message);
