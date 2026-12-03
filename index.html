@@ -420,7 +420,14 @@ function athletePick(selected=[]){return db.athletes.filter(a=>a.active).sort((a
 function checked(id){return [...document.querySelectorAll('#'+id+' input:checked')].map(x=>x.value)}
 function renderEvents(){$('eventList').innerHTML=[...db.events].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<div class="item"><div class="info"><div class="name">${esc(e.name)}</div><div class="muted">${esc(e.date)} · ${esc(e.type||'Wydarzenie')} · ${esc(e.place||'')} · ${e.athleteIds.length} uczestników</div><div class="muted">+7 pkt za udział</div></div><button class="btn small secondary" onclick="showEvent(db.events.find(x=>x.id==='${e.id}'))">Edytuj</button></div>`).join('')||'<div class="empty">Brak wydarzeń.</div>'}
 function showCompetition(c=null){let roster=c?.roster||[];modal(c?'Edytuj turniej':'Nowy turniej',`<div class="formgrid"><div class="field"><label>Nazwa zawodów</label><input class="input" id="coName" value="${esc(c?.name||'')}"></div><div class="field"><label>Data</label><input class="input" type="date" id="coDate" value="${c?.date||today()}"></div><div class="field"><label>Miejsce</label><input class="input" id="coPlace" value="${esc(c?.place||'')}"></div><div class="field"><label>Organizator</label><input class="input" id="coOrg" value="${esc(c?.organizer||'')}"></div></div><div class="field"><label>Startujący (każdy otrzyma +7 pkt)</label><div class="checklist" id="coPick">${athletePick(roster.map(x=>x.athleteId))}</div></div>`,'Zapisz turniej',()=>{let name=$('coName').value.trim(),date=$('coDate').value,ids=checked('coPick');if(!name||!date||!ids.length){alert('Podaj nazwę, datę i przynajmniej jednego startującego.');return}let obj={id:c?.id||uid(),name,date,place:$('coPlace').value.trim(),organizer:$('coOrg').value.trim(),roster:ids.map(aid=>{let old=roster.find(x=>x.athleteId===aid);return old||{athleteId:aid,category:'',result:'',medal:''}})};let i=db.competitions.findIndex(x=>x.id===obj.id);if(i<0)db.competitions.push(obj);else db.competitions[i]=obj;closeModal();saveDB()})}
-function renderCompetitions(){$('competitionList').innerHTML=[...db.competitions].sort((a,b)=>b.date.localeCompare(a.date)).map(c=>`<div class="card"><div class="row"><div><div class="name">${esc(c.name)}</div><div class="muted">${esc(c.date)} · ${esc(c.place||'')} · ${c.roster.length} startujących</div></div><button class="btn small secondary" onclick="showCompetition(db.competitions.find(x=>x.id==='${c.id}'))">Edytuj</button></div>${c.roster.map(r=>{let a=db.athletes.find(x=>x.id===r.athleteId);return`<div class="attendance-row"><div class="info"><div class="name">${a?esc(a.first+' '+a.last):'Zawodnik'}</div><div class="muted">${esc(r.category||'Kategoria nieuzupełniona')} · ${esc(r.medal||'Bez medalu')}</div></div><button class="statusbtn" onclick="editCompetitionResult('${c.id}','${r.athleteId}')">Wynik</button></div>`}).join('')}</div>`).join('')||'<div class="empty">Brak turniejów.</div>'}
+function renderCompetitions(){
+ const vp=currentClubRole==='vice_president';
+ $('competitionList').innerHTML=[...db.competitions].sort((a,b)=>b.date.localeCompare(a.date)).map(c=>{
+  const head='<div class="card"><div class="row"><div><div class="name">'+esc(c.name)+'</div><div class="muted">'+esc(c.date)+' · '+esc(c.place||'')+' · '+c.roster.length+' startujących</div></div>'+(vp?'':'<button class="btn small secondary" onclick="showCompetition(db.competitions.find(x=>x.id===\''+c.id+'\'))">Edytuj</button>')+'</div>';
+  const entries=c.roster.map(r=>{const a=db.athletes.find(x=>x.id===r.athleteId);return '<div class="attendance-row"><div class="info"><div class="name">'+(a?esc(a.first+' '+a.last):'Zawodnik')+'</div><div class="muted">'+esc(r.category||'Kategoria nieuzupełniona')+' · '+esc(r.result||'Brak wyniku')+' · '+esc(r.medal||'Bez medalu')+'</div></div>'+(vp?'':'<button class="statusbtn" onclick="editCompetitionResult(\''+c.id+'\',\''+r.athleteId+'\')">Wynik</button>')+'</div>'}).join('');
+  return head+entries+'</div>'
+ }).join('')||'<div class="empty">Brak turniejów.</div>'
+}
 function editCompetitionResult(cid,aid){let c=db.competitions.find(x=>x.id===cid),r=c.roster.find(x=>x.athleteId===aid),a=db.athletes.find(x=>x.id===aid);modal('Wynik zawodnika',`<div class="sub">${esc(a?.first+' '+a?.last)} · ${esc(c.name)}</div><div class="field"><label>Kategoria</label><input class="input" id="resCat" value="${esc(r.category||'')}"></div><div class="field"><label>Wynik / miejsce</label><input class="input" id="resResult" value="${esc(r.result||'')}"></div><div class="field"><label>Medal</label><select class="input" id="resMedal"><option value="">Bez medalu</option><option ${r.medal==='Złoto'?'selected':''}>Złoto</option><option ${r.medal==='Srebro'?'selected':''}>Srebro</option><option ${r.medal==='Brąz'?'selected':''}>Brąz</option></select></div>`,'Zapisz wynik',()=>{r.category=$('resCat').value.trim();r.result=$('resResult').value.trim();r.medal=$('resMedal').value;closeModal();saveDB()})}
 function addAdjustment(){let aid=$('adjAthlete').value,value=Number($('adjValue').value),date=$('adjDate').value||today(),reason=$('adjReason').value.trim();if(!aid||!Number.isFinite(value)||value===0||!reason){alert('Wybierz zawodnika, wpisz niezerowe punkty i uzasadnienie.');return}db.adjustments.push({id:uid(),athleteId:aid,value,date,reason});$('adjValue').value='';$('adjReason').value='';saveDB()}
 function periodBounds(code,year){if(code==='all')return[null,null];if(code==='q1'){let end=(year%4===0&&(year%100!==0||year%400===0))?'02-29':'02-28';return[(year-1)+'-12-01',year+'-'+end]}if(code==='q2')return[year+'-03-01',year+'-05-31'];if(code==='june')return[year+'-06-01',year+'-06-30'];if(code==='q3')return[year+'-09-01',year+'-11-30'];return[year+'-01-01',year+'-12-31']}
@@ -456,17 +463,29 @@ function renderPoints(){
 }
 function setDefaultFee(value){let n=Number(value);if(value===''||!Number.isFinite(n)||n<0){alert('Podaj prawidłową składkę standardową.');$('payFee').value=Number(db.settings.monthlyFee??180);return}db.settings.monthlyFee=n;saveDB()}
 function athleteFee(a){if(a.feeExempt===true)return 0;return a.monthlyFee===null||a.monthlyFee===undefined||a.monthlyFee===''?Number(db.settings.monthlyFee??180):Math.max(0,Number(a.monthlyFee)||0)}
-function renderPayments(){let month=$('payMonth').value||monthNow();let arr=db.athletes.filter(a=>a.active&&(!activeLinkedProfileId||a.id===activeLinkedProfileId)).sort((a,b)=>(a.last+a.first).localeCompare(b.last+b.first,'pl'));$('paymentList').innerHTML=arr.map(a=>{let fee=athleteFee(a),p=db.payments.find(x=>x.athleteId===a.id&&x.month===month),paid=!!p;return`<div class="attendance-row"><div class="info"><div class="name">${esc(a.first+' '+a.last)}</div><div class="muted">${a.feeExempt===true?'Zwolniony z opłat':paid?'Wpłata odnotowana: '+esc(p.amount)+' zł · '+esc(p.date||''):'Należność: '+fee+' zł'}${a.feeExempt===true?'':a.monthlyFee!==null&&a.monthlyFee!==undefined&&a.monthlyFee!==''?' · składka indywidualna':''}</div></div>${a.feeExempt===true?'<span class="tag green">Zwolniony</span>':`<button class="statusbtn ${paid?'present':'absent'}" onclick="togglePayment('${a.id}','${month}',${fee})">${paid?'Wpłata odnotowana':'Oznacz wpłatę'}</button>`}</div>`}).join('')||'<div class="empty">Brak aktywnych zawodników.</div>'}
+function renderPayments(){
+ const month=$('payMonth').value||monthNow(),arr=db.athletes.filter(a=>a.active&&(!activeLinkedProfileId||a.id===activeLinkedProfileId)).sort((a,b)=>(a.last+a.first).localeCompare(b.last+b.first,'pl'));
+ $('paymentList').innerHTML=arr.map(a=>{
+  const fee=athleteFee(a),p=db.payments.find(x=>x.athleteId===a.id&&x.month===month),paid=!!p;
+  const canMark=currentClubRole==='vice_president'||isManagerRole();
+  const button=canMark&&a.feeExempt!==true?'<button class="statusbtn '+(paid?'present':'absent')+'" onclick="togglePayment(\''+a.id+'\',\''+month+'\','+fee+')">'+(paid?'Wpłata odnotowana':'Oznacz wpłatę')+'</button>':a.feeExempt===true?'<span class="tag green">Zwolniony</span>':'';
+  return '<div class="attendance-row"><div class="info"><div class="name">'+esc(a.first+' '+a.last)+'</div><div class="muted">'+(a.feeExempt===true?'Zwolniony z opłat':paid?'Wpłata odnotowana: '+esc(p.amount)+' zł · '+esc(p.date||''):'Należność: '+fee+' zł')+(a.feeExempt===true?'':a.monthlyFee!==null&&a.monthlyFee!==undefined&&a.monthlyFee!==''?' · składka indywidualna':'')+'</div></div>'+button+'</div>'
+ }).join('')||'<div class="empty">Brak aktywnych zawodników.</div>'
+}
 async function togglePayment(aid,month,fee){
- let i=db.payments.findIndex(x=>x.athleteId===aid&&x.month===month),paid=i<0,amount=null;
- if(!paid){if(!confirm('Cofnąć odnotowaną wpłatę? To usunie zapis wpłaty za ten miesiąc.'))return}
- else{let entered=prompt('Potwierdź rzeczywistą kwotę wpłaty (zł):',String(fee));if(entered===null)return;amount=Number(entered);if(!Number.isFinite(amount)||amount<0){alert('Nieprawidłowa kwota.');return}}
+ const i=db.payments.findIndex(x=>x.athleteId===aid&&x.month===month),paid=i<0;
  if(currentClubRole==='vice_president'){
-  const {error}=await authClient.rpc('set_club_payment',{target_athlete_id:aid,target_month:month,is_paid:paid,paid_amount:amount});
-  if(error){alert('Nie udało się zapisać wpłaty. Sprawdź wdrożenie uprawnień wiceprezesa.');return}
-  const {data,error:loadError}=await authClient.rpc('get_club_data_for_account');if(loadError){alert('Wpłata zapisana, ale nie udało się odświeżyć danych.');return}
-  db=normalizeCloudData(data.payload);localStorage.setItem(DBKEY,JSON.stringify(db));renderAll();return;
+  if(!paid){alert('Wpłata jest już odnotowana. Ewentualną korektę wykonuje kierownik.');return}
+  const entered=prompt('Potwierdź rzeczywistą kwotę wpłaty (zł):',String(fee));if(entered===null)return;
+  const amount=Number(entered);if(!Number.isFinite(amount)||amount<0||amount>100000){alert('Nieprawidłowa kwota.');return}
+  const {error}=await authClient.rpc('set_club_payment',{target_athlete_id:aid,target_month:month,is_paid:true,paid_amount:amount});
+  if(error){alert('Nie udało się odnotować wpłaty: '+(error.message||error));return}
+  await refreshClubView();return
  }
+ if(!isManagerRole()){alert('To konto nie ma uprawnień do ewidencji wpłat.');return}
+ let amount=null;
+ if(!paid){if(!confirm('Cofnąć odnotowaną wpłatę? To usunie zapis wpłaty za ten miesiąc.'))return}
+ else{const entered=prompt('Potwierdź rzeczywistą kwotę wpłaty (zł):',String(fee));if(entered===null)return;amount=Number(entered);if(!Number.isFinite(amount)||amount<0){alert('Nieprawidłowa kwota.');return}}
  if(i>=0)db.payments.splice(i,1);else db.payments.push({id:uid(),athleteId:aid,month,amount,date:today()});
  saveDB()
 }
