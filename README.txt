@@ -1,48 +1,69 @@
-FUDŌ DŌJŌ MANAGER — wersja 1.0 (PWA)
+# FUDŌ DŌJŌ Manager
 
-Aplikacja do lokalnego zarządzania ośrodkiem karate.
+PWA do zarządzania klubem karate Kyokushin. Aplikacja jest publikowana przez GitHub Pages, korzysta z Supabase Auth i synchronizuje dane klubu z bazą Supabase.
 
-Funkcje:
-• kartoteka zawodników: dane, grupa, stopień, kontakt, data urodzenia, waga i archiwizacja
-• szybki podgląd danych na zawody
-• stały grafik tygodniowy i tworzenie treningów
-• listy obecności z oznaczeniem obecny / nieobecny / usprawiedliwiony
-• punkty naliczane z zapisanych list: trening ogólny +2/-5; kata/kumite +5/0; specjalny/indywidualny +5/0; event +7
-• okresy punktowe: grudzień–luty, marzec–maj, czerwiec, wrzesień–listopad oraz rok
-• korekty punktowe z datą i uzasadnieniem
-• turnieje, startujący, kategorie, wyniki i medale; +7 pkt za udział zawodnika w turnieju
-• wydarzenia i uczestnicy; +7 pkt za udział
-• ręczna ewidencja miesięcznych opłat
-• raporty, druk/PDF, eksport XLSX (wiele arkuszy) i CSV
-• kopia zapasowa JSON i odtwarzanie
-• lokalna praca offline po pierwszym załadowaniu jako PWA
+## Aktualny stan aplikacji
 
-Ważne ograniczenia:
-• Dane przechowywane są lokalnie w przeglądarce/instalacji. Nie ma synchronizacji z innymi urządzeniami.
-• Opłaty są oznaczane ręcznie. Bezpośrednia integracja bankowa nie jest włączona.
-• Prototyp nie ma kont użytkowników ani szyfrowania bazy. Zabezpiecz telefon blokadą i regularnie eksportuj kopię.
-• Przed wpisaniem danych osobowych nieletnich upewnij się, że klub ma właściwą podstawę i procedury ochrony danych.
+- Aplikacja jest jednostronicową PWA; główna logika interfejsu znajduje się w `index.html`.
+- `config.js` zawiera wyłącznie publiczny adres projektu i klucz publishable/anon przeznaczony do użycia w przeglądarce.
+- Uwierzytelnianie i sesje obsługuje Supabase Auth.
+- Dane klubu są przechowywane w tabeli `dojo_data` w Supabase. Przeglądarka zachowuje lokalną kopię/cache, a zmiany kierownika są zapisywane do chmury z krótkim opóźnieniem.
+- Synchronizacja realtime odświeża dane, gdy zmieni je inne urządzenie. Przy braku sieci aplikacja może otworzyć zapisany shell i lokalne dane; zmiany offline nie powinny być traktowane jako potwierdzone w chmurze, dopóki status nie pokaże synchronizacji.
+- Konta dodatkowe (wiceprezes, opiekun, zawodnik) korzystają z kontrolowanego dostępu przez role, powiązania profili i funkcje SQL/RLS.
+- Zaproszenia kont wykonuje Edge Function `invite-club-account`.
 
-BEZPŁATNA INSTALACJA PRZEZ GITHUB PAGES:
-1. Pobierz i rozpakuj ZIP.
-2. Załóż darmowe konto GitHub.
-3. Utwórz publiczne repozytorium np. fudo-dojo-manager.
-4. Wgraj do repozytorium wszystkie pliki z rozpakowanego folderu: index.html, manifest.webmanifest, sw.js, config.js oraz icon-192.png i icon-512.png (w katalogu głównym).
-5. Repozytorium → Settings → Pages.
-6. Source: Deploy from a branch; Branch: main; Folder: /(root); Save.
-7. Poczekaj, aż pojawi się adres HTTPS, zwykle https://TWOJ-LOGIN.github.io/fudo-dojo-manager/
-8. Otwórz adres w Chrome na Androidzie → menu ⋮ → Install app / Zainstaluj aplikację lub Add to Home screen.
-Hosting i instalacja PWA są bezpłatne. Nie trzeba Google Play.
+## Pliki główne
 
-Po aktualizacji plików w GitHub Pages odśwież aplikację; w razie utrzymującej się starej wersji zamknij ją całkowicie i uruchom ponownie. Zrób kopię JSON przed aktualizacjami.
+| Plik | Rola |
+|---|---|
+| `index.html` | Interfejs i logika aplikacji |
+| `config.js` | Publiczna konfiguracja Supabase |
+| `sw.js` | Cache PWA i obsługa offline |
+| `manifest.webmanifest` | Metadane instalacji PWA |
+| `supabase/functions/invite-club-account/index.ts` | Kod źródłowy funkcji zaproszeń |
+| `supabase/*.sql` | Skrypty zmian i konfiguracji bazy |
 
-LOGOWANIE KONTA (Supabase Auth)
-Aplikacja ma teraz ekran logowania e-mailem i hasłem. Aby go uruchomić:
-1. Załóż bezpłatny projekt w Supabase: https://supabase.com
-2. W projekcie wejdź w Project Settings -> API (lub Connect) i skopiuj Project URL oraz publishable/anon key.
-3. W repozytorium GitHub wgraj plik config.js z paczki do katalogu głównego i później edytuj go, wstawiając swoje wartości.
-4. W Supabase: Authentication -> Sign In / Providers -> Email pozostaw włączone logowanie e-mail/hasło.
-5. Authentication -> Users -> Add user: utwórz tylko swoje konto (e-mail i hasło). Wyłącz publiczne sign-ups w ustawieniach Authentication, aby nikt nie mógł sam zakładać kont.
-6. Po zapisaniu config.js odśwież stronę GitHub Pages. Zaloguj się utworzonym kontem.
+## Konfiguracja Supabase
 
-WAŻNE: logowanie zabezpiecza dostęp do interfejsu aplikacji, ale aktualna baza zawodników nadal jest zapisywana lokalnie w przeglądarce telefonu. Nie jest szyfrowana ani synchronizowana z Supabase. To zabezpieczenie kontem nie zastępuje szyfrowania danych ani kopii zapasowej. Plik config.js zawiera tylko publiczny klucz aplikacji (anon/publishable), nigdy service_role.
+W `config.js` ustaw wartości projektu:
+
+```js
+window.SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
+window.SUPABASE_ANON_KEY = 'YOUR_PUBLISHABLE_OR_ANON_KEY';
+```
+
+Nie umieszczaj w repozytorium klucza `service_role`, sekretów SMTP ani innych sekretów serwerowych. Repozytorium jest publiczne, a klucz publishable/anon jest publiczny z założenia — bezpieczeństwo danych musi wynikać z RLS, uprawnień funkcji i walidacji po stronie serwera.
+
+Dla Edge Function `invite-club-account` ustaw w Supabase secrets:
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (zalecana nazwa; aktualna funkcja obsługuje też starszą nazwę `SERVICE_ROLE_KEY`)
+- `SUPABASE_ANON_KEY` (używany do walidacji JWT osoby wywołującej)
+
+Funkcja zaproszeń wymaga aktywnego konta kierownika. Nie wysyłaj klucza service role do przeglądarki.
+
+## Publikacja
+
+1. W GitHub: **Settings → Pages**, źródło `Deploy from a branch`, branch `main`, katalog `/(root)`.
+2. Wypchnij zmianę do `main` po sprawdzeniu PR.
+3. Poczekaj na publikację GitHub Pages.
+4. Uruchom aplikację online przynajmniej raz. Service worker pobierze aktualny HTML i konfigurację, a potem zachowa je jako fallback offline.
+5. Po zmianie `config.js` sprawdź status połączenia i zaloguj się ponownie, jeśli sesja wymaga odświeżenia.
+
+## Bezpieczny sposób pracy nad projektem
+
+- Nie pracuj bezpośrednio na `main`. Każdą naprawę wykonuj na osobnym branchu i otwieraj Pull Request.
+- Przed zmianą sprawdź aktualny kod w GitHub oraz wersję wdrożoną w Supabase. Nie zakładaj, że repozytorium i produkcyjna Edge Function są identyczne.
+- Nie wykonuj automatycznie migracji SQL na produkcji. Najpierw sprawdź SQL, polityki RLS i wpływ na istniejące dane.
+- Po każdej zmianie uruchom kontrolę `node scripts/validate-app.mjs` (jest też uruchamiana przez GitHub Actions).
+- Przed większą zmianą danych zrób kopię zapasową z aplikacji i sprawdź, czy status synchronizacji potwierdza zapis w chmurze.
+
+## Dane i prywatność
+
+Aplikacja może przechowywać dane zawodników, w tym dane osób nieletnich. Ogranicz dostęp do kont i urządzeń, utrzymuj właściwe polityki RLS, nie udostępniaj publicznie eksportów ani zrzutów bazy i przechowuj kopie zapasowe w bezpiecznym miejscu. Publiczny kod aplikacji nie powinien zawierać danych osobowych ani sekretów serwerowych.
+
+## Diagnostyka
+
+- **Stara wersja na telefonie:** zamknij aplikację całkowicie, otwórz ją online i odśwież. `sw.js` używa strategii network-first dla dokumentu i `config.js`.
+- **Błąd synchronizacji:** sprawdź status aplikacji, sesję Auth, logi Postgres/API i polityki RLS w Supabase.
+- **Błąd zaproszenia:** sprawdź logi Edge Function `invite-club-account`, sekret service role i uprawnienia kierownika.
+- **„Error in message stream” w ChatGPT:** to komunikat transportu odpowiedzi ChatGPT, nie kod aplikacji. Jeśli pojawia się równocześnie z błędem aplikacji, porównaj go z konsolą przeglądarki i logami Supabase; sam komunikat nie dowodzi awarii połączenia GitHub–Supabase.
