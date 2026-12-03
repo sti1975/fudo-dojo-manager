@@ -72,8 +72,11 @@ try {
     fail('Password setup must verify an active recovery/invite session and explain missing sessions');
   }
   if (!html.includes("event==='SIGNED_IN'&&session&&!window.appInitialized") ||
-      !html.includes("Konto zostało potwierdzone. Ustaw hasło")) {
-    fail('Invite/email confirmation sessions must open the password setup form');
+      !html.includes("emailLinkAccount") ||
+      !html.includes("Sprawdź adres konta przed ustawieniem hasła") ||
+      !html.includes("cancelEmailPasswordSetup()") ||
+      !html.includes("Wróć do logowania bez zmiany hasła")) {
+    fail('Email-link sessions must show account identity and allow safe return without changing password');
   }
 
   if (/Nie ma synchronizacji z innymi urządzeniami|nadal jest zapisywana lokalnie.*Nie jest.*synchronizowana/i.test(readme)) {
