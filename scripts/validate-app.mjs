@@ -71,6 +71,10 @@ try {
   if (!html.includes("getSession()") || !html.includes("Link nie utworzył aktywnej sesji")) {
     fail('Password setup must verify an active recovery/invite session and explain missing sessions');
   }
+  if (!html.includes("event==='SIGNED_IN'&&session&&!window.appInitialized") ||
+      !html.includes("Konto zostało potwierdzone. Ustaw hasło")) {
+    fail('Invite/email confirmation sessions must open the password setup form');
+  }
 
   if (/Nie ma synchronizacji z innymi urządzeniami|nadal jest zapisywana lokalnie.*Nie jest.*synchronizowana/i.test(readme)) {
     fail('README contains outdated claims that the app has no cloud synchronization');
