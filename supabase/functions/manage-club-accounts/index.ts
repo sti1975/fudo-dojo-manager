@@ -64,8 +64,10 @@ Deno.serve(async (req: Request) => {
       const emailConfirmed = Boolean(u?.email_confirmed_at);
       const passwordMarker = u?.user_metadata?.fudo_must_set_password;
       const mustSetPassword = passwordMarker === true;
-      const hasPassword = Boolean(u?.encrypted_password);
-      const status = !u ? "unknown" : !emailConfirmed ? "email_pending" : mustSetPassword ? "password_required" : hasPassword ? (m.user_id === OWNER_USER_ID ? "owner" : "ready") : "password_required";
+      // Supabase Admin listUsers does not expose encrypted_password. The app's
+      // invite flow sets this marker to true until the user chooses a password;
+      // legacy accounts with no marker predate that flow and remain usable.
+      const status = !u ? "unknown" : !emailConfirmed ? "email_pending" : mustSetPassword ? "password_required" : m.user_id === OWNER_USER_ID ? "owner" : "ready";
       return {
         userId: m.user_id,
         email: u?.email ?? p?.email ?? "",
