@@ -337,10 +337,15 @@ async function manageClubAccount(action,userId=''){
  try{
   const {data,error}=await authClient.functions.invoke('manage-club-accounts',{body:{action,userId}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
-  if(action==='set_temporary_password'){
-   const wrap=document.createElement('div');wrap.className='card';wrap.style.border='1px solid var(--accent)';const title=document.createElement('h3');title.textContent='Hasło tymczasowe — pokaż użytkownikowi';const note=document.createElement('p');note.textContent='To hasło jest wyświetlane tylko teraz. Skopiuj je i przekaż użytkownikowi bezpiecznym kanałem. Przy następnym logowaniu aplikacja wymusi ustawienie własnego hasła.';const pass=document.createElement('input');pass.className='input';pass.readOnly=true;pass.value=data.temporaryPassword;const copy=document.createElement('button');copy.className='btn';copy.textContent='Kopiuj hasło tymczasowe';copy.onclick=()=>GenUI.copy(pass.value);wrap.append(title,note,pass,copy);result.prepend(wrap);
-  }else alert(data.message||'Operacja zakończona.');
   await renderClubAccounts();
+  if(action==='set_temporary_password'){
+   const wrap=document.createElement('div');wrap.className='card';wrap.style.border='1px solid var(--accent)';
+   const title=document.createElement('h3');title.textContent='Hasło tymczasowe — pokaż użytkownikowi';
+   const note=document.createElement('p');note.textContent='To hasło jest wyświetlane tylko teraz. Skopiuj je i przekaż użytkownikowi bezpiecznym kanałem. Przy następnym logowaniu aplikacja wymusi ustawienie własnego hasła.';
+   const pass=document.createElement('input');pass.className='input';pass.readOnly=true;pass.value=data.temporaryPassword;
+   const copy=document.createElement('button');copy.className='btn';copy.textContent='Kopiuj hasło tymczasowe';copy.onclick=()=>GenUI.copy(pass.value);
+   wrap.append(title,note,pass,copy);result.prepend(wrap);
+  }else alert(data.message||'Operacja zakończona.');
  }catch(e){const detail=e?.message||'Nie udało się wykonać operacji.';alert(detail);console.error('Account management error',e)}
 }
 async function renderClubAccounts(){
