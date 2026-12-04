@@ -68,6 +68,15 @@ try {
   if (!edge.includes('APP_URL') || !edge.includes('redirectTo: redirectTo.toString()')) {
     fail('Invite function must send email confirmations back to the deployed app URL');
   }
+  const accountAdmin = await read('../supabase/functions/manage-club-accounts/index.ts');
+  for (const token of ['OWNER_USER_ID', 'callerData.user.id !== OWNER_USER_ID', 'listUsers', 'resend_confirmation', 'send_reset', 'set_temporary_password', 'updateUserById']) {
+    if (!accountAdmin.includes(token)) fail('Account admin function is missing required protection or operation: ' + token);
+  }
+  if (!html.includes("manage-club-accounts") || !html.includes("Wymaga ustawienia hasła") || !html.includes("Wyślij potwierdzenie")) {
+    fail('Manager account panel must display account verification/password status and recovery actions');
+  }
+  if (/encrypted_password|password_hash|passwordHash/.test(html)) fail('Client app must never read or render stored password hashes');
+
   if (!html.includes("getSession()") || !html.includes("Link nie utworzył aktywnej sesji")) {
     fail('Password setup must verify an active recovery/invite session and explain missing sessions');
   }
