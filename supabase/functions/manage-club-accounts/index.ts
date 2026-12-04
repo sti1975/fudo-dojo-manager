@@ -98,13 +98,15 @@ Deno.serve(async (req: Request) => {
 
   if (action === "resend_confirmation") {
     if (target.email_confirmed_at) return json({ error: "Ten adres e-mail jest już potwierdzony." }, 400);
-    const { error } = await caller.auth.resend("signup", { email, options: { emailRedirectTo: APP_URL } });
+    console.info("owner account action", { action, actor: callerData.user.id, target: userId });
+    const { error } = await caller.auth.resend({ type: "signup", email, options: { emailRedirectTo: APP_URL } });
     if (error) { console.error("resend confirmation failed", error.message); return json({ error: "Nie udało się ponownie wysłać potwierdzenia. " + error.message }, 400); }
     return json({ ok: true, message: "Wysłano ponownie wiadomość potwierdzającą adres e-mail." });
   }
 
   if (action === "send_reset") {
     if (!target.email_confirmed_at) return json({ error: "Najpierw trzeba potwierdzić adres e-mail." }, 400);
+    console.info("owner account action", { action, actor: callerData.user.id, target: userId });
     const { error } = await caller.auth.resetPasswordForEmail(email, { redirectTo: APP_URL });
     if (error) { console.error("reset email failed", error.message); return json({ error: "Nie udało się wysłać linku zmiany hasła. " + error.message }, 400); }
     return json({ ok: true, message: "Wysłano link do ustawienia nowego hasła." });
@@ -115,6 +117,7 @@ Deno.serve(async (req: Request) => {
     const bytes = new Uint8Array(18);
     crypto.getRandomValues(bytes);
     const temporaryPassword = "Fudo-" + Array.from(bytes, (b) => b.toString(36).padStart(2, "0")).join("") + "!";
+    console.info("owner account action", { action, actor: callerData.user.id, target: userId });
     const nextMetadata = { ...(target.user_metadata ?? {}), fudo_must_set_password: true };
     const { error } = await admin.auth.admin.updateUserById(userId, {
       password: temporaryPassword,
