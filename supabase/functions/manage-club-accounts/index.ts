@@ -64,7 +64,8 @@ Deno.serve(async (req: Request) => {
       const emailConfirmed = Boolean(u?.email_confirmed_at);
       const passwordMarker = u?.user_metadata?.fudo_must_set_password;
       const mustSetPassword = passwordMarker === true;
-      const status = !u ? "unknown" : !emailConfirmed ? "email_pending" : passwordMarker === true ? "password_required" : passwordMarker === false ? "ready" : "unknown";
+      const hasPassword = Boolean(u?.encrypted_password);
+      const status = !u ? "unknown" : !emailConfirmed ? "email_pending" : mustSetPassword ? "password_required" : hasPassword ? (m.user_id === OWNER_USER_ID ? "owner" : "ready") : "password_required";
       return {
         userId: m.user_id,
         email: u?.email ?? p?.email ?? "",
