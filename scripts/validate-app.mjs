@@ -92,6 +92,12 @@ try {
       !html.includes("authClient.auth.signOut({scope:'local'})")) {
     fail('Invited accounts must set a password before app access; normal app launches must show login');
   }
+  if (!html.includes('data-test-tab="payments"') ||
+      !html.includes('data-test-content="payments"') ||
+      !html.includes('Składki i opłaty') ||
+      !html.includes('nie można tu oznaczać ani cofać wpłat')) {
+    fail('Manager test role views must include a read-only payments view');
+  }
   if (!edge.includes("fudo_must_set_password: true")) {
     fail('Invite function must mark new accounts as requiring a password');
   }
