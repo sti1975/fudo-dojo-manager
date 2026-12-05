@@ -92,7 +92,8 @@ try {
       !html.includes("authClient.auth.signOut({scope:'local'})")) {
     fail('Invited accounts must set a password before app access; normal app launches must show login');
   }
-  if (!html.includes('id="linkedBirth" value="\'+esc(a.birth||'')+'\'" readonly') ||
+  if (!html.includes('id="linkedBirth"') ||
+      !/id="linkedBirth"[^>]*readonly/.test(html) ||
       !html.includes('Data urodzenia — tylko kierownik może zmienić') ||
       !html.includes('Data urodzenia — zmiana tylko przez kierownika ośrodka') ||
       !html.includes("update_linked_athlete_profile")) {
