@@ -92,6 +92,12 @@ try {
       !html.includes("authClient.auth.signOut({scope:'local'})")) {
     fail('Invited accounts must set a password before app access; normal app launches must show login');
   }
+  if (!html.includes('id="linkedBirth" value="\'+esc(a.birth||'')+'\'" readonly') ||
+      !html.includes('Data urodzenia — tylko kierownik może zmienić') ||
+      !html.includes('Data urodzenia — zmiana tylko przez kierownika ośrodka') ||
+      !html.includes("update_linked_athlete_profile")) {
+    fail('Birth dates must be read-only for linked users and editable only by the manager');
+  }
   if (!html.includes('data-test-tab="payments"') ||
       !html.includes('data-test-content="payments"') ||
       !html.includes('Opłaty') ||
