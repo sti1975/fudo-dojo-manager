@@ -1,4 +1,4 @@
-const CACHE='fudo-dojo-manager-v107';
+const CACHE='fudo-dojo-manager-v108';
 const SHELL=[
   './',
   './index.html',
