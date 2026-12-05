@@ -94,7 +94,7 @@ try {
   }
   if (!html.includes('data-test-tab="payments"') ||
       !html.includes('data-test-content="payments"') ||
-      !html.includes('Składki i opłaty') ||
+      !html.includes('Opłaty') ||
       !html.includes('nie można tu oznaczać ani cofać wpłat')) {
     fail('Manager test role views must include a read-only payments view');
   }
