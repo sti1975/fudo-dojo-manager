@@ -95,7 +95,7 @@ try {
   if (!html.includes('data-test-tab="payments"') ||
       !html.includes('data-test-content="payments"') ||
       !html.includes('Składki i opłaty') ||
-      !html.includes('Nie można tu oznaczać ani cofać wpłat')) {
+      !html.includes('nie można tu oznaczać ani cofać wpłat')) {
     fail('Manager test role views must include a read-only payments view');
   }
   if (!edge.includes("fudo_must_set_password: true")) {
