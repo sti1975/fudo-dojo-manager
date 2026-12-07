@@ -99,6 +99,13 @@ try {
       !html.includes("update_linked_athlete_profile")) {
     fail('Birth dates must be read-only for linked users and editable only by the manager');
   }
+  if (!html.includes('data-page="safeguarding"') ||
+      !html.includes('id="safeguarding"') ||
+      !html.includes('src="./safeguarding.html"') ||
+      !html.includes('safeguarding.html') ||
+      !html.includes('Bezpieczeństwo małoletnich')) {
+    fail('Safeguarding standards must be available in the app');
+  }
   if (!html.includes('data-test-tab="payments"') ||
       !html.includes('data-test-content="payments"') ||
       !html.includes('Opłaty') ||
