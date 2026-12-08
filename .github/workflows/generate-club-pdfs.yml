@@ -1,0 +1,52 @@
+name: Generate club document PDFs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'index.html'
+      - 'club-documents.html'
+      - 'safeguarding.html'
+      - 'statut.html.gz'
+      - 'deklaracja.html.gz'
+      - 'scripts/generate-club-pdfs.py'
+      - '.github/workflows/generate-club-pdfs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    name: Generate and publish PDFs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PDF dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libcairo2 libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info
+          python -m pip install --upgrade pip
+          python -m pip install weasyprint==62.3 pypdf
+      - name: Generate and validate club PDFs
+        run: python scripts/generate-club-pdfs.py
+      - name: Publish generated PDFs to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add club-documents/*.pdf
+          if git diff --cached --quiet; then
+            echo "PDF documents are already up to date."
+          else
+            git commit -m "Generate club document PDFs"
+            git push origin HEAD:main
+          fi
