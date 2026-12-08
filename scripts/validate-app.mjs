@@ -109,11 +109,8 @@ try {
   if (!html.includes('data-page="safeguarding"') ||
       !html.includes('id="safeguarding"') ||
       !html.includes('src="./club-documents.html"') ||
-      !html.includes('Dokumenty klubu') ||
-      !html.includes('Standardy Ochrony Małoletnich') ||
-      !html.includes('Statut klubu') ||
-      !html.includes('Deklaracja osoby trenującej i RODO')) {
-    fail('Club documents section must expose all three member documents');
+      !html.includes('Dokumenty klubu')) {
+    fail('Club documents section must be available in the member portal');
   }
   if (!clubDocs.includes('data-doc="safeguarding"') ||
       !clubDocs.includes('data-doc="statute"') ||
