@@ -9,13 +9,14 @@ const fail = message => {
 };
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-const [html, config, sw, edge, manifestText, readme] = await Promise.all([
+const [html, config, sw, edge, manifestText, readme, clubDocs] = await Promise.all([
   read('../index.html'),
   read('../config.js'),
   read('../sw.js'),
   read('../supabase/functions/invite-club-account/index.ts'),
   read('../manifest.webmanifest'),
-  read('../README.txt')
+  read('../README.txt'),
+  read('../club-documents.html')
 ]);
 
 const temp = await mkdtemp(join(tmpdir(), 'fudo-check-'));
@@ -92,7 +93,13 @@ try {
       !html.includes("authClient.auth.signOut({scope:'local'})")) {
     fail('Invited accounts must set a password before app access; normal app launches must show login');
   }
-  if (!html.includes('id="linkedBirth"') ||
+  if (!sw.includes("fudo-dojo-manager-v111") ||
+      !sw.includes("'./club-documents.html'") ||
+      !sw.includes("'./statut.html.gz'") ||
+      !sw.includes("'./deklaracja.html.gz'")) {
+    fail('PWA shell must cache all club document files');
+  }
+    if (!html.includes('id="linkedBirth"') ||
       !/id="linkedBirth"[^>]*readonly/.test(html) ||
       !html.includes('Data urodzenia — tylko kierownik może zmienić') ||
       !html.includes('Data urodzenia — zmiana tylko przez kierownika ośrodka') ||
@@ -101,10 +108,20 @@ try {
   }
   if (!html.includes('data-page="safeguarding"') ||
       !html.includes('id="safeguarding"') ||
-      !html.includes('src="./safeguarding.html"') ||
-      !html.includes('safeguarding.html') ||
-      !html.includes('Bezpieczeństwo małoletnich')) {
-    fail('Safeguarding standards must be available in the app');
+      !html.includes('src="./club-documents.html"') ||
+      !html.includes('Dokumenty klubu') ||
+      !html.includes('Standardy Ochrony Małoletnich') ||
+      !html.includes('Statut klubu') ||
+      !html.includes('Deklaracja osoby trenującej i RODO')) {
+    fail('Club documents section must expose all three member documents');
+  }
+  if (!clubDocs.includes('data-doc="safeguarding"') ||
+      !clubDocs.includes('data-doc="statute"') ||
+      !clubDocs.includes('data-doc="declaration"') ||
+      !clubDocs.includes('./statut.html.gz') ||
+      !clubDocs.includes('./deklaracja.html.gz') ||
+      !clubDocs.includes('pusty wzór')) {
+    fail('Club documents viewer must include standards, statute and blank declaration template');
   }
   if (!html.includes('data-test-tab="payments"') ||
       !html.includes('data-test-content="payments"') ||
