@@ -9,14 +9,16 @@ const fail = message => {
 };
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-const [html, config, sw, edge, manifestText, readme, clubDocs] = await Promise.all([
+const [html, config, sw, edge, manifestText, readme, clubDocs, pdfWorkflow, pdfGenerator] = await Promise.all([
   read('../index.html'),
   read('../config.js'),
   read('../sw.js'),
   read('../supabase/functions/invite-club-account/index.ts'),
   read('../manifest.webmanifest'),
   read('../README.txt'),
-  read('../club-documents.html')
+  read('../club-documents.html'),
+  read('../.github/workflows/generate-club-pdfs.yml'),
+  read('../scripts/generate-club-pdfs.py')
 ]);
 
 const temp = await mkdtemp(join(tmpdir(), 'fudo-check-'));
@@ -93,11 +95,11 @@ try {
       !html.includes("authClient.auth.signOut({scope:'local'})")) {
     fail('Invited accounts must set a password before app access; normal app launches must show login');
   }
-  if (!sw.includes("fudo-dojo-manager-v111") ||
+  if (!sw.includes("fudo-dojo-manager-v112") ||
       !sw.includes("'./club-documents.html'") ||
-      !sw.includes("'./statut.html.gz'") ||
-      !sw.includes("'./deklaracja.html.gz'")) {
-    fail('PWA shell must cache all club document files');
+      sw.includes("'./statut.html.gz'") ||
+      sw.includes("'./deklaracja.html.gz'")) {
+    fail('PWA shell must cache the PDF link list, not the obsolete embedded-reader sources');
   }
     if (!html.includes('id="linkedBirth"') ||
       !/id="linkedBirth"[^>]*readonly/.test(html) ||
@@ -112,13 +114,22 @@ try {
       !html.includes('Dokumenty klubu')) {
     fail('Club documents section must be available in the member portal');
   }
-  if (!clubDocs.includes('data-doc="safeguarding"') ||
-      !clubDocs.includes('data-doc="statute"') ||
-      !clubDocs.includes('data-doc="declaration"') ||
-      !clubDocs.includes('./statut.html.gz') ||
-      !clubDocs.includes('./deklaracja.html.gz') ||
-      !clubDocs.includes('pusty wzór')) {
-    fail('Club documents viewer must include standards, statute and blank declaration template');
+  if (!clubDocs.includes('./club-documents/standardy-ochrony-maloletnich.pdf') ||
+      !clubDocs.includes('./club-documents/statut-klubu.pdf') ||
+      !clubDocs.includes('./club-documents/deklaracja-osoby-trenujacej.pdf') ||
+      !clubDocs.includes('target="_blank"') ||
+      !clubDocs.includes('Otwórz PDF') ||
+      clubDocs.includes('<iframe') ||
+      clubDocs.includes('Wróć do aplikacji')) {
+    fail('Club documents must be a simple list of direct PDF links without an embedded reader or return button');
+  }
+  if (!pdfWorkflow.includes('Generate and publish PDFs') ||
+      !pdfWorkflow.includes('git push origin HEAD:main') ||
+      !pdfGenerator.includes('safeguarding.html') ||
+      !pdfGenerator.includes('statut.html.gz') ||
+      !pdfGenerator.includes('deklaracja.html.gz') ||
+      !pdfGenerator.includes('write_pdf')) {
+    fail('Club PDF generator must build and publish all three source documents');
   }
   if (!html.includes('data-test-tab="payments"') ||
       !html.includes('data-test-content="payments"') ||
