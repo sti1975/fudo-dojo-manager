@@ -36,7 +36,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libcairo2 libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info
           python -m pip install --upgrade pip
-          python -m pip install weasyprint==62.3 pypdf
+          python -m pip install weasyprint==62.3 pydyf==0.10.0 pypdf
       - name: Generate and validate club PDFs
         run: python scripts/generate-club-pdfs.py
       - name: Publish generated PDFs to main
