@@ -38,7 +38,7 @@ def read_html(name):
             paragraph = match.group(2)
             plain_text = re.sub(r"<[^>]*>", " ", paragraph)
             plain_text = html_lib.unescape(plain_text)
-            plain_text = re.sub(r"\\s+", " ", plain_text).strip()
+            plain_text = re.sub(r"\s+", " ", plain_text).strip()
             if (
                 plain_text.startswith("Wzór deklaracji członkowskiej")
                 and "nie przesyłaj tutaj danych osobowych" in plain_text
@@ -48,7 +48,7 @@ def read_html(name):
             return match.group(0)
 
         html = re.sub(
-            r"(<p\\b[^>]*>)(.*?)(</p\\s*>)",
+            r"(<p\b[^>]*>)(.*?)(</p\s*>)",
             remove_preview_warning,
             html,
             flags=re.IGNORECASE | re.DOTALL,
@@ -67,7 +67,7 @@ def render(source_name, output_name, expected_text):
     if not reader.pages or expected_text not in text:
         raise RuntimeError(f"PDF validation failed for {output_name}")
     if output_name == "deklaracja-osoby-trenujacej.pdf":
-        normalized_text = re.sub(r"\\s+", " ", text).strip()
+        normalized_text = re.sub(r"\s+", " ", text).strip()
         if "Wzór deklaracji członkowskiej" in normalized_text or "nie przesyłaj tutaj danych osobowych" in normalized_text:
             raise RuntimeError("The preview-only warning must not appear in the printable declaration PDF")
     print(f"{output_name}: {len(reader.pages)} pages, {output.stat().st_size} bytes")
