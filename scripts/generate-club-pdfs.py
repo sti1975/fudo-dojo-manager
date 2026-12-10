@@ -47,12 +47,19 @@ def read_html(name):
                 return ""
             return match.group(0)
 
-        html = re.sub(
-            r"(<p\b[^>]*>)(.*?)(</p\s*>)",
-            remove_preview_warning,
+        # Remove the preview banner title together with its warning paragraph.
+        # The next heading is the actual declaration title and must remain.
+        html, banner_count = re.subn(
+            r"<h[1-6]\b[^>]*>.*?DEKLARACJA\s+OSOBY\s+TRENUJĄCEJ.*?</h[1-6]\s*>"
+            r"\s*<p\b[^>]*>.*?Wzór\s+deklaracji\s+członkowskiej.*?"
+            r"nie\s+przesyłaj\s+tutaj\s+danych\s+osobowych.*?podpisanego\s+formularza.*?</p\s*>",
+            "",
             html,
+            count=1,
             flags=re.IGNORECASE | re.DOTALL,
         )
+        if banner_count != 1:
+            raise RuntimeError("Could not locate the preview banner title and warning paragraph")
     return html
 
 def render(source_name, output_name, expected_text):
