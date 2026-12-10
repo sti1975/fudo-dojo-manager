@@ -1,5 +1,6 @@
 from pathlib import Path
 import gzip
+import html as html_lib
 import re
 
 from pypdf import PdfReader
@@ -31,12 +32,26 @@ def read_html(name):
         raw = gzip.decompress(raw)
     html = raw.decode("utf-8")
     if name == "deklaracja.html.gz":
-        # Remove the internal preview-only warning from the print-ready member declaration.
+        # The warning contains inline markup in the source HTML, so match the
+        # whole paragraph by its rendered text rather than matching raw HTML.
+        def remove_preview_warning(match):
+            paragraph = match.group(2)
+            plain_text = re.sub(r"<[^>]*>", " ", paragraph)
+            plain_text = html_lib.unescape(plain_text)
+            plain_text = re.sub(r"\\s+", " ", plain_text).strip()
+            if (
+                plain_text.startswith("Wzór deklaracji członkowskiej")
+                and "nie przesyłaj tutaj danych osobowych" in plain_text
+                and "podpisanego formularza" in plain_text
+            ):
+                return ""
+            return match.group(0)
+
         html = re.sub(
-            r"Wzór\s+deklaracji\s+członkowskiej,\s*zgody\s+na\s+wykorzystanie\s+wizerunku\s+i\s+informacji\s+RODO\.\s*Wzór\s+do\s+wglądu\s*[—–-]\s*nie\s*przesyłaj\s+tutaj\s+danych\s+osobowych\s+ani\s+podpisanego\s+formularza\.",
-            "",
+            r"(<p\\b[^>]*>)(.*?)(</p\\s*>)",
+            remove_preview_warning,
             html,
-            flags=re.IGNORECASE,
+            flags=re.IGNORECASE | re.DOTALL,
         )
     return html
 
@@ -51,8 +66,10 @@ def render(source_name, output_name, expected_text):
     text = "\\n".join(page.extract_text() or "" for page in reader.pages)
     if not reader.pages or expected_text not in text:
         raise RuntimeError(f"PDF validation failed for {output_name}")
-    if output_name == "deklaracja-osoby-trenujacej.pdf" and "Wzór deklaracji członkowskiej" in text:
-        raise RuntimeError("The preview-only warning must not appear in the printable declaration PDF")
+    if output_name == "deklaracja-osoby-trenujacej.pdf":
+        normalized_text = re.sub(r"\\s+", " ", text).strip()
+        if "Wzór deklaracji członkowskiej" in normalized_text or "nie przesyłaj tutaj danych osobowych" in normalized_text:
+            raise RuntimeError("The preview-only warning must not appear in the printable declaration PDF")
     print(f"{output_name}: {len(reader.pages)} pages, {output.stat().st_size} bytes")
 
 render("safeguarding.html", "standardy-ochrony-maloletnich.pdf", "STANDARDY OCHRONY MAŁOLETNICH")
