@@ -1,5 +1,6 @@
 from pathlib import Path
 import gzip
+import re
 
 from pypdf import PdfReader
 from weasyprint import HTML
@@ -28,7 +29,16 @@ def read_html(name):
     raw = (ROOT / name).read_bytes()
     if name.endswith(".gz"):
         raw = gzip.decompress(raw)
-    return raw.decode("utf-8")
+    html = raw.decode("utf-8")
+    if name == "deklaracja.html.gz":
+        # Remove the internal preview-only warning from the print-ready member declaration.
+        html = re.sub(
+            r"Wzór\s+deklaracji\s+członkowskiej,\s*zgody\s+na\s+wykorzystanie\s+wizerunku\s+i\s+informacji\s+RODO\.\s*Wzór\s+do\s+wglądu\s*[—–-]\s*nie\s*przesyłaj\s+tutaj\s+danych\s+osobowych\s+ani\s+podpisanego\s+formularza\.",
+            "",
+            html,
+            flags=re.IGNORECASE,
+        )
+    return html
 
 def render(source_name, output_name, expected_text):
     html = read_html(source_name)
@@ -41,6 +51,8 @@ def render(source_name, output_name, expected_text):
     text = "\\n".join(page.extract_text() or "" for page in reader.pages)
     if not reader.pages or expected_text not in text:
         raise RuntimeError(f"PDF validation failed for {output_name}")
+    if output_name == "deklaracja-osoby-trenujacej.pdf" and "Wzór deklaracji członkowskiej" in text:
+        raise RuntimeError("The preview-only warning must not appear in the printable declaration PDF")
     print(f"{output_name}: {len(reader.pages)} pages, {output.stat().st_size} bytes")
 
 render("safeguarding.html", "standardy-ochrony-maloletnich.pdf", "STANDARDY OCHRONY MAŁOLETNICH")
