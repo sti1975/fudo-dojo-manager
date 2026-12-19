@@ -1,0 +1,22 @@
+name: Daily club fee PUSH reminders
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Supabase fee reminders
+        env:
+          PUSH_CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
+        run: |
+          if [ -z "$PUSH_CRON_SECRET" ]; then
+            echo "Missing repository secret PUSH_CRON_SECRET"
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://wedrpkkqlllkxrcxwpgg.supabase.co/functions/v1/push-fee-reminders" \
+            -H "Authorization: Bearer $PUSH_CRON_SECRET" \
+            -H "Content-Type: application/json" \
+            --data '{}'
