@@ -1,4 +1,4 @@
-const CACHE='fudo-dojo-manager-v114';
+const CACHE='fudo-dojo-manager-v115';
 const SHELL=[
   './',
   './index.html',
@@ -9,6 +9,7 @@ const SHELL=[
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/notification-badge.png',
+  './icons/fudo-push-status-icon.svg',
   './Exo2-ExtraBold.otf',
   './Montserrat-Regular.ttf'
 ];
@@ -90,7 +91,7 @@ self.addEventListener('fetch',event=>{
 self.addEventListener('push',event=>{
  let data={};try{data=event.data?event.data.json():{}}catch(e){data={body:event.data?.text()||''}}
  const title=data.title||'Fudō Dōjō';
- const options={body:data.body||'Masz nowe powiadomienie z klubu.',icon:'./icons/icon-192.png',badge:'./icons/notification-badge.png',tag:data.tag||'fudo-notification',data:{url:data.url||'./'},renotify:false};
+ const options={body:data.body||'Masz nowe powiadomienie z klubu.',icon:'./icons/icon-192.png',badge:'./icons/fudo-push-status-icon.svg',tag:data.tag||'fudo-notification',data:{url:data.url||'./'},renotify:false};
  event.waitUntil(self.registration.showNotification(title,options));
 });
 self.addEventListener('notificationclick',event=>{
