@@ -1,4 +1,4 @@
-const CACHE='fudo-dojo-manager-v112';
+const CACHE='fudo-dojo-manager-v113';
 const SHELL=[
   './',
   './index.html',
@@ -84,4 +84,19 @@ self.addEventListener('fetch',event=>{
       });
     }
   })());
+});
+
+self.addEventListener('push',event=>{
+ let data={};try{data=event.data?event.data.json():{}}catch(e){data={body:event.data?.text()||''}}
+ const title=data.title||'Fudō Dōjō';
+ const options={body:data.body||'Masz nowe powiadomienie z klubu.',icon:'./icons/icon-192.png',badge:'./icons/icon-192.png',tag:data.tag||'fudo-notification',data:{url:data.url||'./'},renotify:false};
+ event.waitUntil(self.registration.showNotification(title,options));
+});
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();
+ const target=new URL(event.notification.data?.url||'./',self.location.origin).href;
+ event.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
+  for(const client of list){if(new URL(client.url).origin===self.location.origin){client.navigate(target);return client.focus()}}
+  return clients.openWindow(target);
+ }));
 });
