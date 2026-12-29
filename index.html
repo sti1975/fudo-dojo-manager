@@ -619,6 +619,7 @@ function showEvent(e=null){
    if(!t){t={id:uid(),date,type:'special',group:'ALL',label:name,roster:[],saved:true};db.trainings.push(t)}
    const oldRoster=Array.isArray(t.roster)?t.roster:[];
    const rosterMap=new Map(oldRoster.map(r=>[r.athleteId,{...r}]));
+   db.athletes.filter(a=>a.active&&a.includeAttendance!==false).forEach(a=>rosterMap.set(a.id,{athleteId:a.id,status:ids.includes(a.id)?'present':'absent'}));
    ids.forEach(aid=>rosterMap.set(aid,{athleteId:aid,status:'present'}));
    t.date=date;t.type='special';t.group='ALL';t.label=name;t.roster=[...rosterMap.values()];t.saved=true;t.savedAt=t.savedAt||new Date().toISOString();t.linkedEventId=obj.id;
    obj.linkedTrainingId=t.id;
