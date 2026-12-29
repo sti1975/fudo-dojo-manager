@@ -192,7 +192,7 @@ body.test-view-mode .test-view-content[data-test-content="home"] .grid .item{pad
 <div class="card"><h3>Przechowywanie</h3><p class="sub">Dane klubu są przechowywane w chmurze Supabase. Aplikacja zachowuje także lokalną kopię danych na tym urządzeniu, która wspiera szybsze działanie i pracę offline. Regularnie twórz kopię zapasową w zakładce „Dane”.</p><button class="btn danger wide" onclick="clearData()">Usuń wszystkie dane</button></div>
 <div class="notice">Nie wpisuj haseł bankowych. Przed przechowywaniem danych osobowych dzieci należy zabezpieczyć urządzenie, ograniczyć dostęp i mieć zgodę oraz podstawę przetwarzania danych zgodnie z polityką klubu.</div></section>
 <footer class="footerhint app-footer"><div><strong>FUDŌ DŌJŌ manager</strong></div><div>© 2026 Fudō Dōjō Kyokushin Karate Jastrzębie-Zdrój</div><div>Wszelkie prawa zastrzeżone · <a href="mailto:fudodojo.jastrzebie@outlook.com">Kontakt klubowy</a></div></footer></div>
-<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v110</strong></footer>
+<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v111</strong></footer>
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
@@ -598,7 +598,7 @@ async function uploadAthletePhoto(id){
   const ext=file.type==='image/jpeg'?'jpg':file.type==='image/png'?'png':'webp',path=userData.user.id+'/'+id+'/'+uid()+'.'+ext;
   const {error:uploadError}=await authClient.storage.from('athlete-profile-photos').upload(path,file,{contentType:file.type,upsert:false});if(uploadError)throw uploadError;
   const consentStatement=photoConsentStatement;
-  const {error:reviewError}=await authClient.from('athlete_profile_photo_reviews').insert({athlete_id:id,uploaded_by:userData.user.id,object_path:path,status:'pending',consent_given_at:new Date().toISOString(),consent_version:'profile-photo-v1',consent_statement:consentStatement});
+  const {error:reviewError}=await authClient.from('athlete_profile_photo_reviews').insert({athlete_id:id,uploaded_by:userData.user.id,object_path:path,status:'pending',consent_given_at:new Date().toISOString(),consent_version:'profile-photo-v2',consent_statement:consentStatement});
   if(reviewError){await authClient.storage.from('athlete-profile-photos').remove([path]);throw reviewError}
   if(status){status.className='authmsg ok';status.textContent='Zdjęcie przesłane. Będzie widoczne po zatwierdzeniu przez kierownika.'}
  }catch(e){if(status)status.textContent=e?.message||'Nie udało się przesłać zdjęcia.'}
