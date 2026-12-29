@@ -1,13 +1,10 @@
--- FUDŌ DŌJŌ manager: limited self-service athlete profile updates
--- Parents/athletes can change only date of birth, weight, phone and email.
--- Names, rank, groups, status and all other club data remain manager-controlled.
+-- FUDŌ DŌJŌ manager: limited self-service athlete profile updates.
+-- Parents/athletes can change only weight and phone. Login email and all administrative/sport data remain manager-controlled.
 
 create or replace function public.update_linked_athlete_profile(
   target_athlete_id text,
-  new_birth date,
   new_weight numeric,
-  new_phone text,
-  new_email text
+  new_phone text
 )
 returns jsonb
 language plpgsql
@@ -35,15 +32,8 @@ begin
     raise exception 'Athlete profile is not linked to this account';
   end if;
 
-  if new_birth is not null and new_birth > current_date then
-    raise exception 'Birth date cannot be in the future';
-  end if;
   if new_weight is not null and (new_weight < 10 or new_weight > 300) then
     raise exception 'Weight must be between 10 and 300 kg';
-  end if;
-  if new_email is not null and btrim(new_email) <> ''
-     and lower(btrim(new_email)) !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' then
-    raise exception 'Invalid email address';
   end if;
   if length(coalesce(new_phone,'')) > 50 then
     raise exception 'Phone number is too long';
@@ -64,24 +54,14 @@ begin
 
   if source_payload is null then raise exception 'Club data not found'; end if;
 
-  -- Keep the original athlete array order while replacing only permitted fields.
   select coalesce(jsonb_agg(
     case when a->>'id'=target_athlete_id then
       jsonb_set(
         jsonb_set(
-          jsonb_set(
-            jsonb_set(
-              jsonb_set(
-                a,
-                '{birth}',coalesce(to_jsonb(new_birth::text),'null'::jsonb),true
-              ),
-              '{weight}',coalesce(to_jsonb(new_weight),'null'::jsonb),true
-            ),
-            '{weightDate}',case when new_weight is null then 'null'::jsonb else to_jsonb(current_date::text) end,true
-          ),
-          '{phone}',coalesce(to_jsonb(nullif(btrim(new_phone),'')),'null'::jsonb),true
+          jsonb_set(a,'{weight}',coalesce(to_jsonb(new_weight),'null'::jsonb),true),
+          '{weightDate}',case when new_weight is null then 'null'::jsonb else to_jsonb(current_date::text) end,true
         ),
-        '{email}',coalesce(to_jsonb(nullif(lower(btrim(new_email)),'')),'null'::jsonb),true
+        '{phone}',coalesce(to_jsonb(nullif(btrim(new_phone),'')),'null'::jsonb),true
       )
     else a end
     order by ord
@@ -105,26 +85,5 @@ begin
 end;
 $$;
 
-revoke all on function public.update_linked_athlete_profile(text,date,numeric,text,text) from public;
-grant execute on function public.update_linked_athlete_profile(text,date,numeric,text,text) to authenticated;
-
--- Private photo path: <uploader-uuid>/<athlete-id>/<filename>.
--- Upload/read access is tied to the linked athlete, not merely to a user-owned folder.
-drop policy if exists "linked users upload their own athlete photo" on storage.objects;
-create policy "linked users upload their own athlete photo" on storage.objects
-for insert to authenticated with check (
-  bucket_id='athlete-profile-photos'
-  and (storage.foldername(name))[1]=auth.uid()::text
-  and public.can_access_athlete((storage.foldername(name))[2])
-);
-
-drop policy if exists "uploader and manager read private profile photo objects" on storage.objects;
-create policy "linked users read private profile photo objects" on storage.objects
-for select to authenticated using (
-  bucket_id='athlete-profile-photos'
-  and (
-    (storage.foldername(name))[1]=auth.uid()::text
-    or public.is_club_manager()
-    or public.can_access_athlete((storage.foldername(name))[2])
-  )
-);
+revoke all on function public.update_linked_athlete_profile(text,numeric,text) from public;
+grant execute on function public.update_linked_athlete_profile(text,numeric,text) to authenticated;
