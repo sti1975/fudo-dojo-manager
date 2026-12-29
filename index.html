@@ -192,7 +192,7 @@ body.test-view-mode .test-view-content[data-test-content="home"] .grid .item{pad
 <div class="card"><h3>Przechowywanie</h3><p class="sub">Dane klubu są przechowywane w chmurze Supabase. Aplikacja zachowuje także lokalną kopię danych na tym urządzeniu, która wspiera szybsze działanie i pracę offline. Regularnie twórz kopię zapasową w zakładce „Dane”.</p><button class="btn danger wide" onclick="clearData()">Usuń wszystkie dane</button></div>
 <div class="notice">Nie wpisuj haseł bankowych. Przed przechowywaniem danych osobowych dzieci należy zabezpieczyć urządzenie, ograniczyć dostęp i mieć zgodę oraz podstawę przetwarzania danych zgodnie z polityką klubu.</div></section>
 <footer class="footerhint app-footer"><div><strong>FUDŌ DŌJŌ manager</strong></div><div>© 2026 Fudō Dōjō Kyokushin Karate Jastrzębie-Zdrój</div><div>Wszelkie prawa zastrzeżone · <a href="mailto:fudodojo.jastrzebie@outlook.com">Kontakt klubowy</a></div></footer></div>
-<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v109</strong></footer>
+<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v110</strong></footer>
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
@@ -607,6 +607,8 @@ function athleteDetails(id){openAthleteAssessment(id)}
 async function openAthleteAssessment(id){
  if(!isManagerRole()){alert('Pełna karta zawodnika jest dostępna wyłącznie dla kierownika ośrodka.');return}
  const a=db.athletes.find(x=>x.id===id);if(!a)return;
+ let approvedPhotoHtml='<div class="apbox"><b>Zdjęcie profilowe</b><div class="apmuted">Brak zatwierdzonego zdjęcia.</div></div>';
+ try{const {data:photo}=await authClient.from('athlete_profile_photo_reviews').select('object_path,reviewed_at').eq('athlete_id',id).eq('status','approved').order('reviewed_at',{ascending:false}).limit(1).maybeSingle();if(photo?.object_path){const ext=String(photo.object_path).split('.').pop().toLowerCase();const filename=String((a.first||'zawodnik')+'_'+(a.last||'zdjecie')).replace(/[^a-zA-Z0-9_-]+/g,'_')+'.'+(['jpg','png','webp'].includes(ext)?ext:'jpg');const [{data:view},{data:download}]=await Promise.all([authClient.storage.from('athlete-profile-photos').createSignedUrl(photo.object_path,300),authClient.storage.from('athlete-profile-photos').createSignedUrl(photo.object_path,300,{download:filename})]);approvedPhotoHtml='<div class="apbox"><b>Zdjęcie profilowe — zatwierdzone</b><div style="display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap">'+(view?.signedUrl?'<img src="'+esc(view.signedUrl)+'" alt="Zatwierdzone zdjęcie profilowe" style="width:92px;height:112px;object-fit:cover;border-radius:8px">':'')+(download?.signedUrl?'<a class="btn small" href="'+esc(download.signedUrl)+'" download="'+esc(filename)+'" target="_blank" rel="noopener">Pobierz zdjęcie</a>':'<span class="apmuted">Nie udało się przygotować pobierania.</span>')+'</div><div class="apmuted">Zatwierdzono: '+(photo.reviewed_at?new Date(photo.reviewed_at).toLocaleDateString('pl-PL'):'—')+'</div></div>'}}catch(e){}
  const trains=(db.trainings||[]).filter(t=>(t.roster||[]).some(r=>r.athleteId===id));
  const comps=(db.competitions||[]).flatMap(c=>(c.roster||[]).filter(r=>r.athleteId===id).map(r=>({date:c.date,name:c.name,place:c.place,category:r.category,result:r.result,medal:r.medal})));
  const events=(db.events||[]).filter(e=>(e.athleteIds||[]).includes(id));
@@ -630,7 +632,7 @@ async function openAthleteAssessment(id){
  <div class="ap">
   <div class="aphead"><div><h3 style="margin:0 0 5px">${esc(a.first+' '+a.last)}</h3><div class="apmuted">${esc(groupLabel(a))} · ${esc(a.rank||'Bez stopnia')} · ${a.active===false?'Archiwum':'Aktywny'}</div><div class="apmuted">Ur. ${esc(a.birth||'—')} · Waga: ${esc(a.weight||'—')} kg<br><span class='apmuted'>Data pomiaru: ${esc(a.weightDate||'nie podano')}</span></div></div><div><div class="apmuted">Punkty</div><strong style="font-size:25px">${totalPoints(id)}</strong></div></div>
   <div class="aptabs"><button class="aptab active" data-ap="summary">Podsumowanie</button><button class="aptab" data-ap="attendance">Frekwencja</button><button class="aptab" data-ap="competitions">Zawody</button><button class="aptab" data-ap="events">Wydarzenia</button><button class="aptab" data-ap="exams">Egzaminy</button><button class="aptab" data-ap="assessment">Ocena instruktorska</button></div>
-  <section class="appane active" data-appane="summary"><div class="apgrid">
+  <section class="appane active" data-appane="summary">${approvedPhotoHtml}<div class="apgrid">
    <div class="apbox"><strong>${present}</strong><span class="apmuted">Obecności</span></div><div class="apbox"><strong>${marked.length?Math.round(present/marked.length*100)+'%':'—'}</strong><span class="apmuted">Frekwencja</span></div>
    <div class="apbox"><strong>${comps.length}</strong><span class="apmuted">Starty</span></div><div class="apbox"><strong>${events.length}</strong><span class="apmuted">Wydarzenia</span></div>
    <div class="apbox"><strong>${comps.filter(x=>x.medal==='Złoto').length}</strong><span class="apmuted">Złote medale</span></div><div class="apbox"><strong>${exams.length}</strong><span class="apmuted">Egzaminy w historii</span></div>
