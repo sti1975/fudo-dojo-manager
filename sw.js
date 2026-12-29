@@ -1,4 +1,4 @@
-const CACHE='fudo-dojo-manager-v116';
+const CACHE='fudo-dojo-manager-v117';
 const SHELL=[
   './',
   './index.html',
@@ -38,7 +38,8 @@ self.addEventListener('fetch',event=>{
   if(url.origin!==self.location.origin)return;
 
   const path=url.pathname;
-  const isDocument=request.mode==='navigate'||path.endsWith('/index.html')||path.endsWith('/knowledge-materials.html')||path==='/'||path.endsWith('/');
+  const isSyllabus=path.endsWith('/knowledge-files/ZBIORCZY SYLLABUS FUDO DOJO.pdf');
+  const isDocument=request.mode==='navigate'||path.endsWith('/index.html')||path.endsWith('/knowledge-materials.html')||path==='/'||path.endsWith('/')||isSyllabus;
   const isConfig=path.endsWith('/config.js');
   const isManifest=path.endsWith('/manifest.webmanifest');
 
