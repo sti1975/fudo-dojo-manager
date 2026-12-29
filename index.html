@@ -809,18 +809,20 @@ async function handleLogoEasterEgg(){if(logoEasterEggLaunched)return;logoEasterE
 
 let logoEasterEggClicks=0,logoEasterEggTimer=null,logoEasterEggLaunched=false;
 function handleLogoEasterEgg(){
+ if(!document.body.classList.contains('authenticated')||!cloudUserId||!authClient)return;
  if(logoEasterEggLaunched)return;
  logoEasterEggClicks++;
+ if(!easterEggConfigLoaded)loadEasterEggConfig();
  const message=document.getElementById('easterEggMessage');
  if(message){
-  if(logoEasterEggClicks>=100&&logoEasterEggClicks<150)message.textContent='Ksss ksss ksss';
-  else if(logoEasterEggClicks>=50&&logoEasterEggClicks<100)message.textContent='Ostrożnie...';
+  if(logoEasterEggClicks>=100&&logoEasterEggClicks<150)message.textContent=easterEggConfig.stage2_text||'';
+  else if(logoEasterEggClicks>=50&&logoEasterEggClicks<100)message.textContent=easterEggConfig.stage1_text||'';
   else message.textContent='';
  }
  if(logoEasterEggClicks>=150){
   logoEasterEggLaunched=true;
   recordSchlangeLaunch();
-  window.open('https://youtu.be/pQqxWX2xfOU?t=10','_blank','noopener');
+  runEasterEggAction();
  }
  clearTimeout(logoEasterEggTimer);
  logoEasterEggTimer=setTimeout(()=>{
