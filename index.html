@@ -192,7 +192,7 @@ body.test-view-mode .test-view-content[data-test-content="home"] .grid .item{pad
 <div class="card"><h3>Przechowywanie</h3><p class="sub">Dane klubu są przechowywane w chmurze Supabase. Aplikacja zachowuje także lokalną kopię danych na tym urządzeniu, która wspiera szybsze działanie i pracę offline. Regularnie twórz kopię zapasową w zakładce „Dane”.</p><button class="btn danger wide" onclick="clearData()">Usuń wszystkie dane</button></div>
 <div class="notice">Nie wpisuj haseł bankowych. Przed przechowywaniem danych osobowych dzieci należy zabezpieczyć urządzenie, ograniczyć dostęp i mieć zgodę oraz podstawę przetwarzania danych zgodnie z polityką klubu.</div></section>
 <footer class="footerhint app-footer"><div><strong>FUDŌ DŌJŌ manager</strong></div><div>© 2026 Fudō Dōjō Kyokushin Karate Jastrzębie-Zdrój</div><div>Wszelkie prawa zastrzeżone · <a href="mailto:fudodojo.jastrzebie@outlook.com">Kontakt klubowy</a></div></footer></div>
-<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v104</strong></footer>
+<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v105</strong></footer>
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
@@ -579,7 +579,110 @@ async function uploadAthletePhoto(id){
   if(status){status.className='authmsg ok';status.textContent='Zdjęcie przesłane. Będzie widoczne po zatwierdzeniu przez kierownika.'}
  }catch(e){if(status)status.textContent=e?.message||'Nie udało się przesłać zdjęcia.'}
 }
-function athleteDetails(id){openAthleteAssessment(id)}
+const athleteAssessmentSections=[['technical_skill','Technika'],['tactics','Taktyka'],['fitness','Kondycja'],['discipline','Dyscyplina i etykieta dojo'],['engagement','Zaangażowanie'],['kata_skill','Kata'],['kumite_skill','Kumite'],['potential','Potencjał sportowy']];
+function athleteHistoryFor(id){
+ const attendance=(db.trainings||[]).filter(t=>(t.roster||[]).some(r=>r.athleteId===id)).map(t=>{const r=t.roster.find(x=>x.athleteId===id);return {date:t.date||'',name:(types[t.type]?.name||t.type||'Trening')+(t.label?' · '+t.label:''),status:r?.status||'unset',saved:t.saved===true}});
+ const competitions=(db.competitions||[]).flatMap(c=>(c.roster||[]).filter(r=>r.athleteId===id).map(r=>({date:c.date||'',name:c.name||'Zawody',place:c.place||'',category:r.category||'',result:r.result||'',medal:r.medal||''})));
+ const events=(db.events||[]).filter(e=>(e.athleteIds||[]).includes(id)).map(e=>({date:e.date||'',name:e.name||'Wydarzenie',type:e.type||'Wydarzenie',place:e.place||''}));
+ const exams=(db.athletes.find(a=>a.id===id)?.rankHistory||[]).map(x=>({date:x.date||'',previousRank:x.previousRank||'',newRank:x.newRank||x.rank||'',place:x.place||'',examiner:x.examiner||''}));
+ return {attendance,competitions,events,exams};
+}
+async function openAthleteAssessment(id){
+ if(!isManagerRole()){alert('Pełna karta zawodnika jest dostępna wyłącznie dla kierownika ośrodka.');return}
+ const a=db.athletes.find(x=>x.id===id);if(!a)return;
+ const history=athleteHistoryFor(id);
+ modal('Pełna karta zawodnika',`
+ <style>
+ #modalRoot .athlete-assessment{display:grid;gap:12px}
+ #modalRoot .aa-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:15px;padding:15px}
+ #modalRoot .aa-hero h3{margin:0 0 5px;font-size:21px}
+ #modalRoot .aa-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+ #modalRoot .aa-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;position:sticky;top:0;background:var(--panel);padding:4px 0;z-index:2}
+ #modalRoot .aa-tab{background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:10px 6px;border-radius:10px;font-size:12px;font-weight:700}
+ #modalRoot .aa-tab.active{background:var(--red);border-color:var(--red);color:#050605}
+ #modalRoot .aa-pane{display:none;min-width:0}
+ #modalRoot .aa-pane.active{display:grid;gap:12px}
+ #modalRoot .aa-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #modalRoot .aa-metric{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:12px;min-width:0}
+ #modalRoot .aa-metric strong{display:block;font-size:25px;line-height:1.15;overflow-wrap:anywhere}
+ #modalRoot .aa-metric span{font-size:11px;color:var(--muted)}
+ #modalRoot .aa-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:13px;min-width:0}
+ #modalRoot .aa-card h4{font-family:'Exo 2 Extra Bold',sans-serif;font-size:16px;margin:0 0 10px}
+ #modalRoot .aa-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+ #modalRoot .aa-row:last-child{border-bottom:0}
+ #modalRoot .aa-row>div{min-width:0}
+ #modalRoot .aa-muted{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+ #modalRoot .aa-bar{height:7px;border-radius:10px;background:#30362f;overflow:hidden;margin-top:7px}
+ #modalRoot .aa-bar i{display:block;height:100%;background:var(--green);border-radius:10px}
+ #modalRoot .aa-formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #modalRoot .aa-history{max-height:380px;overflow:auto}
+ #modalRoot .aa-empty{padding:16px;text-align:center;color:var(--muted);font-size:13px}
+ @media(max-width:430px){#modalRoot .aa-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#modalRoot .aa-hero{padding:12px}#modalRoot .aa-formgrid{grid-template-columns:1fr}}
+ </style>
+ <div class="athlete-assessment">
+  <div class="aa-hero"><div><h3>${esc(a.first+' '+a.last)}</h3><div class="aa-muted">${esc(groupLabel(a))} · ${esc(a.rank||'Bez stopnia')} · ${esc(a.active===false?'Archiwum':'Aktywny')}</div><div class="aa-chips"><span class="tag">${esc(a.birth||'Brak daty urodzenia')}</span><span class="tag">${esc(a.weight?a.weight+' kg':'Brak wagi')}</span></div></div><div><div class="aa-muted">Punkty łącznie</div><strong style="font-size:26px">${totalPoints(id)}</strong></div></div>
+  <div class="aa-tabs">
+   <button type="button" class="aa-tab active" data-aa-tab="summary">Podsumowanie</button><button type="button" class="aa-tab" data-aa-tab="attendance">Frekwencja</button><button type="button" class="aa-tab" data-aa-tab="competitions">Zawody</button><button type="button" class="aa-tab" data-aa-tab="events">Wydarzenia</button><button type="button" class="aa-tab" data-aa-tab="exams">Egzaminy</button><button type="button" class="aa-tab" data-aa-tab="assessment">Ocena instruktorska</button>
+  </div>
+  <section class="aa-pane active" data-aa-pane="summary">
+   <div class="aa-metrics">
+    <div class="aa-metric"><strong>${history.attendance.filter(x=>x.saved&&x.status==='present').length}</strong><span>Odnotowane obecności</span></div>
+    <div class="aa-metric"><strong>${(()=>{const rows=history.attendance.filter(x=>x.saved&&['present','absent','excused'].includes(x.status));return rows.length?Math.round(rows.filter(x=>x.status==='present').length/rows.length*100)+'%':'—'})()}</strong><span>Frekwencja z zapisanych list</span></div>
+    <div class="aa-metric"><strong>${history.competitions.length}</strong><span>Starty w zawodach</span></div>
+    <div class="aa-metric"><strong>${history.events.length}</strong><span>Udziały w wydarzeniach</span></div>
+    <div class="aa-metric"><strong>${history.competitions.filter(x=>x.medal==='Złoto').length}</strong><span>Złote medale</span></div>
+    <div class="aa-metric"><strong>${history.exams.length}</strong><span>Wpisy w historii stopni</span></div>
+   </div>
+   <div class="aa-card"><h4>Profil zawodnika</h4>
+    <div class="aa-row"><div><strong>Grupy treningowe</strong><div class="aa-muted">${esc(groupLabel(a))}</div></div><div><strong>Stopień</strong><div class="aa-muted">${esc(a.rank||'—')}</div></div></div>
+    <div class="aa-row"><div><strong>Ostatni pomiar wagi</strong><div class="aa-muted">${esc(a.weightDate||'—')}</div></div><div><strong>Ranking punktowy</strong><div class="aa-muted">${a.includePointsRanking===false?'Wyłączony':'Uwzględniony'}</div></div></div>
+    <div class="aa-muted">Dane i wyniki pochodzą z aktualnej kartoteki oraz zapisanych list. Brak wpisu nie jest interpretowany jako brak osiągnięcia.</div>
+   </div>
+  </section>
+  <section class="aa-pane" data-aa-pane="attendance">
+   <div class="aa-card"><h4>Frekwencja na treningach</h4>
+    ${(()=>{const rows=history.attendance.filter(x=>x.saved&&['present','absent','excused'].includes(x.status));const counts={present:rows.filter(x=>x.status==='present').length,absent:rows.filter(x=>x.status==='absent').length,excused:rows.filter(x=>x.status==='excused').length};const pct=rows.length?Math.round(counts.present/rows.length*100):0;return '<div class="aa-metrics"><div class="aa-metric"><strong>'+counts.present+'</strong><span>Obecności</span></div><div class="aa-metric"><strong>'+counts.absent+'</strong><span>Nieobecności</span></div><div class="aa-metric"><strong>'+counts.excused+'</strong><span>Usprawiedliwione</span></div><div class="aa-metric"><strong>'+(rows.length?pct+'%':'—')+'</strong><span>Frekwencja</span></div></div><div class="aa-bar"><i style="width:'+pct+'%"></i></div>'})()}
+   </div>
+   <div class="aa-card aa-history"><h4>Historia treningów</h4>
+    ${history.attendance.length?history.attendance.sort((x,y)=>y.date.localeCompare(x.date)).map(x=>'<div class="aa-row"><div><strong>'+esc(x.date)+' · '+esc(x.name)+'</strong><div class="aa-muted">'+(x.saved?({present:'Obecny',absent:'Nieobecny',excused:'Usprawiedliwiony'}[x.status]||'Nieoznaczony'):'Lista niezatwierdzona')+'</div></div></div>').join(''):'<div class="aa-empty">Brak historii treningów.</div>'}
+   </div>
+  </section>
+  <section class="aa-pane" data-aa-pane="competitions">
+   <div class="aa-metrics">
+    <div class="aa-metric"><strong>${history.competitions.length}</strong><span>Wszystkie starty</span></div><div class="aa-metric"><strong>${history.competitions.filter(x=>x.medal==='Srebro').length}</strong><span>Srebrne medale</span></div><div class="aa-metric"><strong>${history.competitions.filter(x=>x.medal==='Brąz').length}</strong><span>Brązowe medale</span></div><div class="aa-metric"><strong>${history.competitions.filter(x=>x.result).length}</strong><span>Wpisane wyniki</span></div>
+   </div>
+   <div class="aa-card aa-history"><h4>Historia startów i wyników</h4>
+    ${history.competitions.length?history.competitions.sort((x,y)=>y.date.localeCompare(x.date)).map(x=>'<div class="aa-row"><div><strong>'+esc(x.name)+'</strong><div class="aa-muted">'+esc(x.date)+' · '+esc(x.place)+' · '+esc(x.category||'Kategoria nieuzupełniona')+'</div><div class="aa-muted">'+esc(x.result||'Brak wpisanego miejsca / wyniku')+' · '+esc(x.medal||'Bez medalu')+'</div></div></div>').join(''):'<div class="aa-empty">Brak startów w zawodach.</div>'}
+   </div>
+  </section>
+  <section class="aa-pane" data-aa-pane="events">
+   <div class="aa-card aa-history"><h4>Udział w wydarzeniach klubowych</h4>
+    ${history.events.length?history.events.sort((x,y)=>y.date.localeCompare(x.date)).map(x=>'<div class="aa-row"><div><strong>'+esc(x.name)+'</strong><div class="aa-muted">'+esc(x.date)+' · '+esc(x.type)+' · '+esc(x.place)+'</div></div><span class="tag">Obecny</span></div>').join(''):'<div class="aa-empty">Brak zapisanych udziałów w wydarzeniach.</div>'}
+   </div>
+  </section>
+  <section class="aa-pane" data-aa-pane="exams">
+   <div class="aa-card aa-history"><h4>Historia egzaminów i stopni</h4>
+    ${history.exams.length?history.exams.sort((x,y)=>y.date.localeCompare(x.date)).map(x=>'<div class="aa-row"><div><strong>'+esc(x.previousRank||'Początek historii')+' → '+esc(x.newRank||'—')+'</strong><div class="aa-muted">'+esc(x.date)+' · '+esc(x.place)+' · '+(x.examiner?'Egzaminator: '+esc(x.examiner):'')+'</div></div></div>').join(''):'<div class="aa-empty">Brak zapisanej historii egzaminów.</div>'}
+   </div>
+  </section>
+  <section class="aa-pane" data-aa-pane="assessment">
+   <div class="aa-card"><h4>Nowa ocena instruktorska</h4><div class="aa-muted" style="margin-bottom:10px">Skala 1–5. To ocena instruktora, nie automatyczny ranking zawodnika.</div>
+    <div class="field"><label>Data oceny</label><input class="input" type="date" id="aaDate" value="${today()}"></div>
+    <div class="aa-formgrid">${athleteAssessmentSections.map(([key,label])=>'<div class="field"><label>'+label+'</label><select class="input" id="aa_'+key+'"><option value="">Wybierz ocenę</option><option value="1">1 – wymaga pracy</option><option value="2">2 – poniżej oczekiwań</option><option value="3">3 – poprawnie</option><option value="4">4 – dobrze</option><option value="5">5 – bardzo dobrze</option></select></div>').join('')}</div>
+    <div class="field"><label>Mocne strony</label><textarea class="input" id="aaStrengths" rows="2" placeholder="Co zawodnik robi szczególnie dobrze?"></textarea></div><div class="field"><label>Obszary do pracy</label><textarea class="input" id="aaFocus" rows="2" placeholder="Co warto rozwijać w kolejnym okresie?"></textarea></div><div class="field"><label>Uwagi instruktora</label><textarea class="input" id="aaNotes" rows="3" placeholder="Kontekst obserwacji, postęp, zalecenia…"></textarea></div>
+    <button class="btn wide" type="button" id="aaSave">Zapisz ocenę</button><div class="smalltext" id="aaStatus" role="status"></div>
+   </div>
+   <div class="aa-card aa-history"><h4>Historia ocen instruktorskich</h4><div id="athleteAssessmentHistory"><div class="aa-empty">Ładowanie historii ocen…</div></div></div>
+  </section>
+ </div>`,
+ 'Zamknij',closeModal);
+ const root=$('modalRoot').querySelector('.modalbox');
+ root.querySelectorAll('[data-aa-tab]').forEach(btn=>btn.addEventListener('click',()=>{root.querySelectorAll('[data-aa-tab]').forEach(x=>x.classList.toggle('active',x===btn));root.querySelectorAll('[data-aa-pane]').forEach(x=>x.classList.toggle('active',x.dataset.aaPane===btn.dataset.aaTab))}));
+ const save=$('aaSave'),status=$('aaStatus');
+ const loadHistory=async()=>{const host=$('athleteAssessmentHistory');if(!host)return;host.innerHTML='<div class="aa-empty">Pobieranie zapisanych ocen…</div>';try{const {data,error}=await authClient.from('athlete_instructor_assessments').select('*').eq('athlete_id',id).order('assessed_at',{ascending:false}).order('created_at',{ascending:false});if(error)throw error;if(!data?.length){host.innerHTML='<div class="aa-empty">Nie ma jeszcze ocen instruktorskich.</div>';return}host.innerHTML=data.map(x=>'<div class="aa-row"><div style="width:100%"><strong>'+esc(x.assessed_at)+'</strong><div class="aa-muted">'+athleteAssessmentSections.map(([key,label])=>label+': '+x[key]+'/5').join(' · ')+'</div>'+(x.strengths?'<div class="aa-muted"><b>Mocne strony:</b> '+esc(x.strengths)+'</div>':'')+(x.focus_areas?'<div class="aa-muted"><b>Do pracy:</b> '+esc(x.focus_areas)+'</div>':'')+(x.instructor_notes?'<div class="aa-muted">'+esc(x.instructor_notes)+'</div>':'')+'</div></div>').join('')}catch(error){host.innerHTML='<div class="aa-empty">Nie udało się pobrać ocen: '+esc(error.message||error)+'</div>'}};
+ save.addEventListener('click',async()=>{if(!isManagerRole()||!authClient||!cloudUserId){status.textContent='Brak uprawnień lub połączenia z bazą.';return}const payload={athlete_id:id,assessed_at:$('aaDate').value||today(),instructor_id:cloudUserId,strengths:$('aaStrengths').value.trim(),focus_areas:$('aaFocus').value.trim(),instructor_notes:$('aaNotes').value.trim()};for(const [key,label] of athleteAssessmentSections){const raw=$('aa_'+key).value;if(!raw){status.textContent='Uzupełnij ocenę w kategorii: '+label+'.';return}payload[key]=Number(raw)}save.disabled=true;status.textContent='Zapisywanie oceny…';try{const {error}=await authClient.from('athlete_instructor_assessments').insert(payload);if(error)throw error;$('aaStrengths').value='';$('aaFocus').value='';$('aaNotes').value='';athleteAssessmentSections.forEach(([key])=>$('aa_'+key).value='');status.textContent='Ocena została zapisana.';await loadHistory()}catch(error){status.textContent='Nie udało się zapisać oceny: '+(error.message||error)}finally{save.disabled=false}});
+ loadHistory();
+}
 
 function showTraining(t=null){let date=t?.date||today();modal(t?'Edytuj trening':'Dodaj trening',`<input type="hidden" id="mtId" value="${t?.id||''}"><div class="formgrid"><div class="field"><label>Data</label><input class="input" type="date" id="mtDate" value="${date}"></div><div class="field"><label>Rodzaj</label><select class="input" id="mtType">${Object.entries(types).filter(([k])=>k!=='combined').map(([k,v])=>`<option value="${k}" ${t?.type===k?'selected':''}>${v.name}</option>`).join('')}</select></div><div class="field"><label>Grupa</label><select class="input" id="mtGroup"><option value="ALL" ${t?.group==='ALL'?'selected':''}>Wszyscy</option>${groups.map(g=>`<option value="${g}" ${t?.group===g?'selected':''}>${g}</option>`).join('')}</select></div><div class="field"><label>Godzina / nazwa</label><input class="input" id="mtLabel" value="${esc(t?.label||'')}" placeholder="np. 17:00–18:00"></div></div><div class="notice">Punktacja: ogólny +2 / −5; kata i kumite +5 / 0; specjalny +7 / 0; indywidualny 0 / 0. Trening specjalny nie powoduje straty punktów za nieobecność. Trening indywidualny nie nalicza punktów.</div><div class="field"><label>Lista obecności — zaznacz osoby do wpisania na listę</label><div class="checklist" id="mtRoster"></div></div>`,t?'Zapisz trening':'Utwórz trening',()=>{let id=$('mtId').value||uid(),date=$('mtDate').value,type=$('mtType').value,group=$('mtGroup').value,label=$('mtLabel').value.trim();if(!date){alert('Wybierz datę.');return}let checked=[...document.querySelectorAll('#mtRoster input:checked')].map(x=>x.value).filter(aid=>db.athletes.some(a=>a.id===aid&&a.active));if(!checked.length&&type!=='cancelled'){alert('Wybierz przynajmniej jednego zawodnika.');return}let old=db.trainings.find(x=>x.id===id);let obj={id,date,type,group,label,roster:[...checked.map(aid=>{let r=old?.roster.find(x=>x.athleteId===aid);return{athleteId:aid,status:r?.status||'unset'}}),...(old?.roster||[]).filter(r=>db.athletes.some(a=>a.id===r.athleteId&&a.includeAttendance===false))],saved:type==='cancelled'||old?.saved||false};let ix=db.trainings.findIndex(x=>x.id===id);if(ix<0)db.trainings.push(obj);else db.trainings[ix]=obj;closeModal();saveDB();if(type!=='cancelled')openAttendance(id)});let refreshRoster=()=>{let group=$('mtGroup').value,oldIds=t?.roster.map(r=>r.athleteId)||[];$('mtRoster').innerHTML=db.athletes.filter(a=>a.active&&a.includeAttendance!==false).sort((a,b)=>(a.last+a.first).localeCompare(b.last+b.first,'pl')).map(a=>{let checked=t?oldIds.includes(a.id):athleteInGroup(a,group);return`<label><input type="checkbox" value="${a.id}" ${checked?'checked':''}><span>${esc(a.first+' '+a.last)} <small class="muted">${esc(groupLabel(a))}</small></span></label>`}).join('')||'<div class="empty">Brak aktywnych zawodników.</div>'};refreshRoster();$('mtGroup').onchange=refreshRoster}
 function openAttendance(id){
