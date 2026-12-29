@@ -63,7 +63,8 @@ begin
   select coalesce(array_agg(athlete_id), array[]::text[])
   into linked_ids
   from public.athlete_account_links
-  where user_id = caller;
+  where user_id = caller
+    and (relationship = 'self' or not public.is_athlete_adult(athlete_id));
 
   filtered := jsonb_set(source_payload, '{athletes}',
     coalesce((select jsonb_agg(a) from jsonb_array_elements(coalesce(source_payload->'athletes','[]'::jsonb)) a
