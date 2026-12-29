@@ -172,8 +172,8 @@ body.test-view-mode .test-view-content[data-test-content="home"] .grid .item{pad
 <div id="todayLogPanel"><div class="card"><div class="pagehead"><div><h3>Dzień dzisiejszy</h3><div class="sub">Dzisiejsza data · bieżący log treningów</div></div></div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn secondary" onclick="createTodaySchedule()">+ Treningi z grafiku</button><button class="btn" onclick="addCustomTraining()">+ Trening niestandardowy</button></div><div id="todayTrainingList" class="list" style="margin-top:12px"></div></div></div>
 <div id="historyLogPanel" style="display:none"><div class="formgrid"><div class="field"><label>Data od</label><input class="input" type="date" id="trainFrom" onchange="renderTrainings()"></div><div class="field"><label>Data do</label><input class="input" type="date" id="trainTo" onchange="renderTrainings()"></div></div><div id="trainingList" class="list"></div></div></section>
 <section id="myAttendance" class="page">
-<div class="pagehead"><div><h2>Moja frekwencja</h2><div class="sub">Obecności na treningach przypisanych do Twojego profilu lub profili podopiecznych</div></div><button class="btn secondary" data-readonly-allowed="1" onclick="renderMyAttendance()">Odśwież</button></div>
-<div class="card"><div class="formgrid"><div class="field"><label>Od dnia</label><input class="input" type="date" id="myAttendanceFrom" onchange="renderMyAttendance()"></div><div class="field"><label>Do dnia</label><input class="input" type="date" id="myAttendanceTo" onchange="renderMyAttendance()"></div></div><div id="myAttendanceSummary" class="grid"></div></div>
+<div class="pagehead"><div><h2 id="myAttendanceTitle">Moja frekwencja</h2><div class="sub" id="myAttendanceSubtitle">Obecności na treningach przypisanych do Twojego profilu lub profili podopiecznych</div></div><button class="btn secondary" data-readonly-allowed="1" onclick="renderMyAttendance()">Odśwież</button></div>
+<div class="card"><div class="field" id="myAttendanceAthleteField" style="display:none"><label for="myAttendanceAthlete">Wybierz zawodnika</label><select class="input" id="myAttendanceAthlete" onchange="renderMyAttendance()"></select></div><div class="formgrid"><div class="field"><label>Od dnia</label><input class="input" type="date" id="myAttendanceFrom" onchange="renderMyAttendance()"></div><div class="field"><label>Do dnia</label><input class="input" type="date" id="myAttendanceTo" onchange="renderMyAttendance()"></div></div><div id="myAttendanceSummary" class="grid"></div></div>
 <div id="myAttendanceList" class="list"><div class="empty">Ładowanie frekwencji…</div></div>
 </section>
 <section id="points" class="page"><div class="pagehead"><div><h2>Punktacja</h2><div class="sub">Ranking i korekty punktowe</div></div></div>
@@ -608,17 +608,40 @@ function renderTrainings(){
  renderTodayTrainingLog();const from=$('trainFrom')?.value||'',to=$('trainTo')?.value||'';
  const arr=[...db.trainings].filter(t=>(!from||t.date>=from)&&(!to||t.date<=to)&&(!activeLinkedProfileId||t.roster.some(r=>r.athleteId===activeLinkedProfileId))).sort((a,b)=>b.date.localeCompare(a.date));
  const list=$('trainingList');if(list)list.innerHTML=arr.map(t=>{const roster=activeLinkedProfileId?t.roster.filter(r=>r.athleteId===activeLinkedProfileId):t.roster,n=roster.filter(r=>r.status==='present').length;
- return '<div class="item"><div class="info"><div class="name">'+esc(t.date)+' · '+esc(types[t.type]?.name||t.type)+'</div><div class="muted">'+esc(t.group==='ALL'?'Wszyscy':t.group)+' '+esc(t.label||'')+' · '+n+'/'+roster.length+' obecnych '+(t.saved?'· zapisano':'· nie zapisano')+'</div></div><button class="btn small secondary" data-readonly-allowed="1" onclick="openAttendance(\''+t.id+'\')">Lista</button>'+(currentClubRole==='vice_president'?'':'<button class="btn small secondary" onclick="showTraining(db.trainings.find(x=>x.id===\''+t.id+'\'))">Edytuj</button><button class="btn small secondary" onclick="deleteTraining(\''+t.id+'\')">Usuń</button>')+'</div>'
- }).join('')||'<div class="empty">Brak treningów w wybranym okresie.</div>'
-}
-function renderMyAttendance(){
+ return '<div class="item"><div class="info"><div class="name">'+esc(t.date)+' · '+esc(types[t.type]?.name||t.type)+'</div><div class="muted">'+esc(t.group==='ALL'?'Wszyscy':t.group)+' '+esc(t.label||'')+' · '+n+'/'+roster.length+' obecnych '+(t.saved?'· zapisano':'· nie zapisano')+'</div></div><button class="btn small secondary" data-readonly-allowed="1" onclick="openAttendance(\''+t.id+'\')">Lista</button>'+(currentClubRole==='vice_president'?'':'<button class="btn smallfunction renderMyAttendance(){
  const list=$('myAttendanceList'),summary=$('myAttendanceSummary');if(!list||!summary)return;
- const linkedIds=[...new Set((participantLinks||[]).map(x=>x.athlete_id).filter(Boolean))];
- const visibleAthletes=db.athletes.filter(a=>linkedIds.includes(a.id)&&a.active!==false&&a.includeAttendance!==false);
+ const manager=isManagerRole(),field=$('myAttendanceAthleteField'),select=$('myAttendanceAthlete');
+ let visibleAthletes=[];
+ if(manager){
+  if(field)field.style.display='';
+  visibleAthletes=db.athletes.filter(a=>a.active!==false&&a.includeAttendance!==false).sort((a,b)=>(a.last+a.first).localeCompare(b.last+b.first,'pl'));
+  if(select){
+   const previous=select.value;
+   select.innerHTML=visibleAthletes.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.first+' '+a.last)+'</option>').join('');
+   if(visibleAthletes.some(a=>a.id===previous))select.value=previous;
+   else if(visibleAthletes.length)select.value=visibleAthletes[0].id;
+  }
+  const title=$('myAttendanceTitle'),subtitle=$('myAttendanceSubtitle');
+  if(title)title.textContent='Frekwencja zawodników';
+  if(subtitle)subtitle.textContent='Statystyki obecności wybranego zawodnika w wybranym okresie';
+ }else{
+  if(field)field.style.display='none';
+  const linkedIds=[...new Set((participantLinks||[]).map(x=>x.athlete_id).filter(Boolean))];
+  visibleAthletes=db.athletes.filter(a=>linkedIds.includes(a.id)&&a.active!==false&&a.includeAttendance!==false);
+  const title=$('myAttendanceTitle'),subtitle=$('myAttendanceSubtitle');
+  if(title)title.textContent='Moja frekwencja';
+  if(subtitle)subtitle.textContent='Obecności na treningach przypisanych do Twojego profilu lub profili podopiecznych';
+ }
+ const selectedId=manager?select?.value: null;
+ if(manager&&!selectedId){summary.innerHTML='';list.innerHTML='<div class="empty">Brak aktywnych zawodników uwzględnianych w frekwencji.</div>';return}
  const from=$('myAttendanceFrom')?.value||'',to=$('myAttendanceTo')?.value||'';
  const records=[];
  db.trainings.filter(t=>(!from||t.date>=from)&&(!to||t.date<=to)).forEach(t=>{
-  (t.roster||[]).forEach(r=>{const a=visibleAthletes.find(x=>x.id===r.athleteId);if(!a)return;records.push({date:t.date||'',type:types[t.type]?.name||t.type||'Trening',label:t.label||'',athlete:a,status:r.status||'unset',saved:t.saved===true})});
+  (t.roster||[]).forEach(r=>{
+   const a=visibleAthletes.find(x=>x.id===r.athleteId);
+   if(!a||(manager&&a.id!==selectedId))return;
+   records.push({date:t.date||'',type:types[t.type]?.name||t.type||'Trening',label:t.label||'',athlete:a,status:r.status||'unset',saved:t.saved===true});
+  });
  });
  records.sort((a,b)=>b.date.localeCompare(a.date));
  const marked=records.filter(x=>x.saved&&['present','absent','excused'].includes(x.status));
