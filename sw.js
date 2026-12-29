@@ -1,4 +1,4 @@
-const CACHE='fudo-dojo-manager-v115';
+const CACHE='fudo-dojo-manager-v116';
 const SHELL=[
   './',
   './index.html',
@@ -38,7 +38,7 @@ self.addEventListener('fetch',event=>{
   if(url.origin!==self.location.origin)return;
 
   const path=url.pathname;
-  const isDocument=request.mode==='navigate'||path.endsWith('/index.html')||path==='/'||path.endsWith('/');
+  const isDocument=request.mode==='navigate'||path.endsWith('/index.html')||path.endsWith('/knowledge-materials.html')||path==='/'||path.endsWith('/');
   const isConfig=path.endsWith('/config.js');
   const isManifest=path.endsWith('/manifest.webmanifest');
 
