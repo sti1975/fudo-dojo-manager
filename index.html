@@ -192,7 +192,7 @@ body.test-view-mode .test-view-content[data-test-content="home"] .grid .item{pad
 <div class="card"><h3>Przechowywanie</h3><p class="sub">Dane klubu są przechowywane w chmurze Supabase. Aplikacja zachowuje także lokalną kopię danych na tym urządzeniu, która wspiera szybsze działanie i pracę offline. Regularnie twórz kopię zapasową w zakładce „Dane”.</p><button class="btn danger wide" onclick="clearData()">Usuń wszystkie dane</button></div>
 <div class="notice">Nie wpisuj haseł bankowych. Przed przechowywaniem danych osobowych dzieci należy zabezpieczyć urządzenie, ograniczyć dostęp i mieć zgodę oraz podstawę przetwarzania danych zgodnie z polityką klubu.</div></section>
 <footer class="footerhint app-footer"><div><strong>FUDŌ DŌJŌ manager</strong></div><div>© 2026 Fudō Dōjō Kyokushin Karate Jastrzębie-Zdrój</div><div>Wszelkie prawa zastrzeżone · <a href="mailto:fudodojo.jastrzebie@outlook.com">Kontakt klubowy</a></div></footer></div>
-<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v102</strong></footer>
+<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v101</strong></footer>
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
@@ -608,7 +608,10 @@ function renderTrainings(){
  renderTodayTrainingLog();const from=$('trainFrom')?.value||'',to=$('trainTo')?.value||'';
  const arr=[...db.trainings].filter(t=>(!from||t.date>=from)&&(!to||t.date<=to)&&(!activeLinkedProfileId||t.roster.some(r=>r.athleteId===activeLinkedProfileId))).sort((a,b)=>b.date.localeCompare(a.date));
  const list=$('trainingList');if(list)list.innerHTML=arr.map(t=>{const roster=activeLinkedProfileId?t.roster.filter(r=>r.athleteId===activeLinkedProfileId):t.roster,n=roster.filter(r=>r.status==='present').length;
- return '<div class="item"><div class="info"><div class="name">'+esc(t.date)+' · '+esc(types[t.type]?.name||t.type)+'</div><div class="muted">'+esc(t.group==='ALL'?'Wszyscy':t.group)+' '+esc(t.label||'')+' · '+n+'/'+roster.length+' obecnych '+(t.saved?'· zapisano':'· nie zapisano')+'</div></div><button class="btn small secondary" data-readonly-allowed="1" onclick="openAttendance(\''+t.id+'\')">Lista</button>'+(currentClubRole==='vice_president'?'':'<button class="btn smallfunction renderMyAttendance(){
+ return '<div class="item"><div class="info"><div class="name">'+esc(t.date)+' · '+esc(types[t.type]?.name||t.type)+'</div><div class="muted">'+esc(t.group==='ALL'?'Wszyscy':t.group)+' '+esc(t.label||'')+' · '+n+'/'+roster.length+' obecnych '+(t.saved?'· zapisano':'· nie zapisano')+'</div></div><button class="btn small secondary" data-readonly-allowed="1" onclick="openAttendance(\''+t.id+'\')">Lista</button>'+(currentClubRole==='vice_president'?'':'<button class="btn small secondary" onclick="showTraining(db.trainings.find(x=>x.id===\''+t.id+'\'))">Edytuj</button><button class="btn small secondary" onclick="deleteTraining(\''+t.id+'\')">Usuń</button>')+'</div>'
+ }).join('')||'<div class="empty">Brak treningów w wybranym okresie.</div>'
+}
+function renderMyAttendance(){
  const list=$('myAttendanceList'),summary=$('myAttendanceSummary');if(!list||!summary)return;
  const manager=isManagerRole(),field=$('myAttendanceAthleteField'),select=$('myAttendanceAthlete');
  let visibleAthletes=[];
@@ -632,7 +635,7 @@ function renderTrainings(){
   if(title)title.textContent='Moja frekwencja';
   if(subtitle)subtitle.textContent='Obecności na treningach przypisanych do Twojego profilu lub profili podopiecznych';
  }
- const selectedId=manager?select?.value: null;
+ const selectedId=manager?select?.value:null;
  if(manager&&!selectedId){summary.innerHTML='';list.innerHTML='<div class="empty">Brak aktywnych zawodników uwzględnianych w frekwencji.</div>';return}
  const from=$('myAttendanceFrom')?.value||'',to=$('myAttendanceTo')?.value||'';
  const records=[];
@@ -698,7 +701,7 @@ function deleteEvent(id){
  }
  function renderEvents(){
   const vp=currentClubRole==='vice_president';
-  $('eventList').innerHTML=[...db.events].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>{const done=!!e.attendanceSaved;return '<div class="item"><div class="info"><div class="name">'+esc(e.name)+'</div><div class="muted">'+esc(e.date)+' · '+esc(e.type||'Wydarzenie')+' · '+esc(e.place||'')+'</div><div class="muted">'+(done?'Zakończone · '+(e.athleteIds||[]).length+' obecnych · punkty rozliczone':'Nadchodzące / nierozliczone · bez punktów')+'</div></div>'+(vp?'':'<div class="row"><button class="btn small secondary" onclick="showEvent(db.events.find(x=>x.id===\''+e.id+'\'))">Edytuj</button><button class="btn small danger" onclick="deleteEvent(\''+e.id+'\')">Usuń</button></div>')+'</div>'}).join('')||'<div class="empty">Brak wydarzeń.</div>'
+  $('eventList').innerHTML=[...db.events].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>{const done=!!e.attendanceSaved,links=Array.isArray(e.linkedTrainingIds)?e.linkedTrainingIds:(e.linkedTrainingId?[e.linkedTrainingId]:[]);return '<div class="item"><div class="info"><div class="name">'+esc(e.name)+'</div><div class="muted">'+esc(e.date)+' · '+esc(e.type||'Wydarzenie')+' · '+esc(e.place||'')+'</div><div class="muted">'+(done?'Zakończone · '+(e.athleteIds||[]).length+' obecnych · punkty rozliczone':'Nadchodzące / nierozliczone · bez punktów')+'</div><div class="muted">'+(links.length?'Zastępuje treningów: '+links.length:'Nie zastępuje regularnego treningu')+'</div></div>'+(vp?'':'<div class="row"><button class="btn small secondary" onclick="showEvent(db.events.find(x=>x.id===\''+e.id+'\'))">Edytuj</button><button class="btn small danger" onclick="deleteEvent(\''+e.id+'\')">Usuń</button></div>')+'</div>'}).join('')||'<div class="empty">Brak wydarzeń.</div>'
  }
  function showCompetition(c=null){let roster=c?.roster||[];modal(c?'Edytuj turniej':'Nowy turniej',`<div class="formgrid"><div class="field"><label>Nazwa zawodów</label><input class="input" id="coName" value="${esc(c?.name||'')}"></div><div class="field"><label>Data</label><input class="input" type="date" id="coDate" value="${c?.date||today()}"></div><div class="field"><label>Miejsce</label><input class="input" id="coPlace" value="${esc(c?.place||'')}"></div><div class="field"><label>Organizator</label><input class="input" id="coOrg" value="${esc(c?.organizer||'')}"></div></div><div class="field"><label>Startujący (każdy otrzyma +7 pkt)</label><div class="checklist" id="coPick">${athletePick(roster.map(x=>x.athleteId))}</div></div>`,'Zapisz turniej',()=>{let name=$('coName').value.trim(),date=$('coDate').value,ids=checked('coPick');if(!name||!date||!ids.length){alert('Podaj nazwę, datę i przynajmniej jednego startującego.');return}let obj={id:c?.id||uid(),name,date,place:$('coPlace').value.trim(),organizer:$('coOrg').value.trim(),roster:ids.map(aid=>{let old=roster.find(x=>x.athleteId===aid);return old||{athleteId:aid,category:'',result:'',medal:''}})};let i=db.competitions.findIndex(x=>x.id===obj.id);if(i<0)db.competitions.push(obj);else db.competitions[i]=obj;closeModal();saveDB()})}
 function renderCompetitions(){
