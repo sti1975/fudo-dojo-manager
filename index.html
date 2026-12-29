@@ -192,7 +192,7 @@ body.test-view-mode .test-view-content[data-test-content="home"] .grid .item{pad
 <div class="card"><h3>Przechowywanie</h3><p class="sub">Dane klubu są przechowywane w chmurze Supabase. Aplikacja zachowuje także lokalną kopię danych na tym urządzeniu, która wspiera szybsze działanie i pracę offline. Regularnie twórz kopię zapasową w zakładce „Dane”.</p><button class="btn danger wide" onclick="clearData()">Usuń wszystkie dane</button></div>
 <div class="notice">Nie wpisuj haseł bankowych. Przed przechowywaniem danych osobowych dzieci należy zabezpieczyć urządzenie, ograniczyć dostęp i mieć zgodę oraz podstawę przetwarzania danych zgodnie z polityką klubu.</div></section>
 <footer class="footerhint app-footer"><div><strong>FUDŌ DŌJŌ manager</strong></div><div>© 2026 Fudō Dōjō Kyokushin Karate Jastrzębie-Zdrój</div><div>Wszelkie prawa zastrzeżone · <a href="mailto:fudodojo.jastrzebie@outlook.com">Kontakt klubowy</a></div></footer></div>
-<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v107</strong></footer>
+<footer class="app-version-footer" aria-label="Wersja aplikacji">Wersja aplikacji: <strong>v108</strong></footer>
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
@@ -373,7 +373,7 @@ async function renderClubAccounts(){
    return '<div class="item"><div class="info"><div class="name">'+esc(fullName)+' <span class="tag">'+esc(({manager:'Kierownik',vice_president:'Wiceprezes',parent:'Rodzic / opiekun',athlete:'Zawodnik'}[m.role]||m.role))+'</span></div><div class="muted">'+esc(m.email)+'</div><div class="muted">'+status+'</div><div class="muted">'+(m.active?'konto aktywne':'konto nieaktywne')+'</div><div class="muted">'+esc(linked||'Bez przypisanego profilu')+'</div><div class="actions">'+buttons+'</div></div></div>';
   }).join('')||'<div class="empty">Nie ma jeszcze kont w ośrodku.</div>';
   list?.querySelectorAll('[data-account-action]').forEach(button=>button.addEventListener('click',()=>manageClubAccount(button.dataset.accountAction,button.dataset.userId)));
-  const {data:pending,error:photoError}=await authClient.from('athlete_profile_photo_reviews').select('id,athlete_id,uploaded_by,object_path,status,created_at').eq('status','pending').order('created_at');
+  const {data:pending,error:photoError}=await authClient.from('athlete_profile_photo_reviews').select('id,athlete_id,uploaded_by,object_path,status,created_at,consent_given_at,consent_version,consent_statement').eq('status','pending').order('created_at');
   if(photoError)throw photoError;
   if(photos){
    photos.innerHTML='';if(!pending?.length)photos.innerHTML='<div class="empty">Brak zdjęć oczekujących.</div>';
@@ -384,11 +384,32 @@ async function renderClubAccounts(){
     const info=document.createElement('div');info.className='info';
     const name=document.createElement('div');name.className='name';name.textContent=a?a.first+' '+a.last:'Profil zawodnika';info.appendChild(name);
     if(!signError&&sign?.signedUrl){const img=document.createElement('img');img.src=sign.signedUrl;img.alt='Zdjęcie do weryfikacji';img.style='width:90px;height:90px;object-fit:cover;border-radius:12px;margin:8px 0';info.appendChild(img)}
-    const note=document.createElement('div');note.className='muted';note.textContent='Przesłano: '+new Date(p.created_at).toLocaleString('pl-PL');info.appendChild(note);
+    const note=document.createElement('div');note.className='muted';note.textContent='Przesłano: '+new Date(p.created_at).toLocaleString('pl-PL')+(p.consent_given_at?' · oświadczenie zaakceptowane '+new Date(p.consent_given_at).toLocaleString('pl-PL'):' · brak zapisanego oświadczenia');info.appendChild(note);
     const actions=document.createElement('div');actions.className='actions';
     const yes=document.createElement('button');yes.className='btn small';yes.textContent='Zatwierdź';yes.onclick=()=>moderatePhoto(p.id,'approved');
     const no=document.createElement('button');no.className='btn small secondary';no.textContent='Odrzuć';no.onclick=()=>moderatePhoto(p.id,'rejected');
     actions.append(yes,no);item.append(info,actions);photos.appendChild(item);
+   }
+  }
+  const approvedHost=$('approvedPhotoList');
+  if(approvedHost){
+   approvedHost.innerHTML='<div class="empty">Ładowanie zatwierdzonych zdjęć…</div>';
+   const {data:approved,error:approvedError}=await authClient.from('athlete_profile_photo_reviews').select('id,athlete_id,object_path,reviewed_at').eq('status','approved').order('reviewed_at',{ascending:false});
+   if(approvedError)throw approvedError;
+   approvedHost.innerHTML='';
+   if(!approved?.length)approvedHost.innerHTML='<div class="empty">Brak zatwierdzonych zdjęć.</div>';
+   for(const p of approved||[]){
+    const a=db.athletes.find(x=>x.id===p.athlete_id);
+    const filename=String((a?.first||'zawodnik')+'_'+(a?.last||'zdjecie')).replace(/[^a-zA-Z0-9_-]+/g,'_')+'.jpg';
+    const {data:download,error:downloadError}=await authClient.storage.from('athlete-profile-photos').createSignedUrl(p.object_path,300,{download:filename});
+    const item=document.createElement('div');item.className='item';
+    const info=document.createElement('div');info.className='info';
+    const name=document.createElement('div');name.className='name';name.textContent=a?a.first+' '+a.last:'Profil zawodnika';info.appendChild(name);
+    const meta=document.createElement('div');meta.className='muted';meta.textContent='Zatwierdzono: '+(p.reviewed_at?new Date(p.reviewed_at).toLocaleDateString('pl-PL'):'—');info.appendChild(meta);
+    const actions=document.createElement('div');actions.className='actions';
+    if(!downloadError&&download?.signedUrl){const link=document.createElement('a');link.className='btn small';link.href=download.signedUrl;link.textContent='Pobierz zdjęcie';link.setAttribute('download',filename);link.target='_blank';link.rel='noopener';actions.appendChild(link)}
+    else{const error=document.createElement('span');error.className='muted';error.textContent='Nie udało się przygotować pliku do pobrania.';actions.appendChild(error)}
+    item.append(info,actions);approvedHost.appendChild(item);
    }
   }
   renderInviteAthletes();
